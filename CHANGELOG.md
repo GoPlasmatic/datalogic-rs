@@ -41,6 +41,12 @@ under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.
   `DataDuration` a public `0`, which exposed chrono types. See
   [MIGRATION.md](MIGRATION.md#59--510-chrono-types-leave-the-rust-api).
 
+### Fixed
+
+- **Windows: `operators_json_test` handles CRLF line endings (#103).** Two
+  tests compared `operators.json` and `overview.md` byte for byte, which
+  failed on checkouts with `core.autocrlf=true`.
+
 ### Security
 
 - **.NET: System.Text.Json 10.0.13 → 10.0.16** (#92), fixing
