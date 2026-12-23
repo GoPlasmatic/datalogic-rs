@@ -72,9 +72,7 @@ pub(crate) fn evaluate_val_compiled<'a>(
         } else {
             // On a wide root with sorted keys a probe miss proves absence,
             // so misses cost O(log n) too instead of a full scan.
-            crate::arena::value::traverse_root_segments(root_av, segments, || {
-                ctx.root_miss_proves_absence()
-            })
+            crate::arena::value::traverse_segments_in(ctx, root_av, segments)
         };
         return match resolved {
             Some(av) => Ok(av),
@@ -279,7 +277,7 @@ fn eval_val_multiarg<'a>(
     arena: &'a Bump,
 ) -> Result<&'a DataValue<'a>> {
     use crate::arena::context::ContextRef;
-    use crate::arena::value::{access_path_str_ref, apply_path_element};
+    use crate::arena::value::{access_path_str_in, apply_path_element};
 
     let first_av = engine.dispatch_node(&args[0], ctx, arena)?;
     if let Some(level) = level_marker_from_array(first_av) {
@@ -294,7 +292,7 @@ fn eval_val_multiarg<'a>(
             let path_str = path_str_from_data(path_av, arena);
             let frame_data = frame_data_at_level(ctx, level as isize)
                 .ok_or_else(|| Error::invalid_context_level(level as isize))?;
-            return match access_path_str_ref(frame_data, path_str) {
+            return match access_path_str_in(ctx, frame_data, path_str) {
                 Some(av) => Ok(av),
                 None => missed(engine, || path_str.to_string()),
             };
@@ -310,7 +308,7 @@ fn eval_val_multiarg<'a>(
         let mut cur = frame_data_at_level(ctx, level as isize)
             .ok_or_else(|| Error::invalid_context_level(level as isize))?;
         for path in paths.iter() {
-            match access_path_str_ref(cur, path) {
+            match access_path_str_in(ctx, cur, path) {
                 Some(next) => cur = next,
                 None => return missed(engine, || paths.join(".")),
             }
@@ -345,7 +343,7 @@ fn eval_val_multiarg<'a>(
         None => (current_data(ctx), 0),
     };
     for elem in &evaluated[rest_start..] {
-        match apply_path_element(cur, elem) {
+        match apply_path_element(ctx, cur, elem) {
             Some(next) => cur = next,
             None => {
                 return missed(engine, || {
@@ -397,7 +395,7 @@ fn lookup_array_path<'a>(
             for i in 1..arr_len {
                 let item = array_get(path_av, i)
                     .unwrap_or_else(|| crate::arena::singletons::singleton_null());
-                match apply_path_element(cur, item) {
+                match apply_path_element(ctx, cur, item) {
                     Some(next) => cur = next,
                     None => return Ok(None),
                 }
@@ -411,7 +409,7 @@ fn lookup_array_path<'a>(
     for i in 0..arr_len {
         let elem =
             array_get(path_av, i).unwrap_or_else(|| crate::arena::singletons::singleton_null());
-        match apply_path_element(cur, elem) {
+        match apply_path_element(ctx, cur, elem) {
             Some(next) => cur = next,
             None => return Ok(None),
         }
@@ -429,10 +427,10 @@ fn lookup_array_path<'a>(
 /// miss as `null`.
 fn lookup_scalar_path<'a>(
     path_av: &'a DataValue<'a>,
-    ctx: &ContextStack<'a>,
+    ctx: &mut ContextStack<'a>,
 ) -> Option<&'a DataValue<'a>> {
     use crate::arena::context::ContextRef;
-    use crate::arena::value::access_path_str_ref;
+    use crate::arena::value::{access_path_str_in, access_path_str_ref, field_in};
 
     if let Some(s) = path_av.as_str() {
         if let ContextRef::Frame(frame) = ctx.current() {
@@ -458,12 +456,14 @@ fn lookup_scalar_path<'a>(
         let cur = current_data(ctx);
         // Direct object key lookup beats dot-path traversal so empty keys and
         // keys containing dots resolve correctly.
-        if let DataValue::Object(pairs) = cur
-            && let Some(av) = crate::arena::value::object_lookup_field(pairs, s)
-        {
-            return Some(av);
+        if matches!(cur, DataValue::Object(_)) {
+            let direct = field_in(ctx, cur, s);
+            // A path without dots names the same key: no second lookup.
+            if direct.is_some() || !(s.is_empty() || s.contains('.')) {
+                return direct;
+            }
         }
-        return access_path_str_ref(cur, s);
+        return access_path_str_in(ctx, cur, s);
     }
 
     if let Some(i) = path_av.as_i64()
@@ -473,10 +473,10 @@ fn lookup_scalar_path<'a>(
         // Common small indices (0..100) hit the static `&'static str`
         // cache; larger keys format into a stack buffer with `itoa`.
         if let Some(static_key) = super::small_int_str(i) {
-            return access_path_str_ref(cur, static_key);
+            return access_path_str_in(ctx, cur, static_key);
         }
         let mut buf = itoa::Buffer::new();
-        return access_path_str_ref(cur, buf.format(i));
+        return access_path_str_in(ctx, cur, buf.format(i));
     }
 
     None

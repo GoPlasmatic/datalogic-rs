@@ -4,14 +4,15 @@
 //! - **By dot-string**: legacy / dynamic paths.
 //!
 //! Each pair is dedupe'd via a private `_step` helper that does one
-//! traversal step; the `_exists` variants are thin `.is_some()` wrappers
-//! over the value-returning core.
+//! traversal step; the `_in` variants take the evaluation context
+//! and skip the scan for keys missing from a wide, sorted root.
 
 use super::DataValue;
 use super::lookup::{
     ORDERED_PROBE_MIN_PAIRS, linear_object_lookup_field, object_lookup_field,
     sorted_object_lookup_field,
 };
+use crate::arena::ContextStack;
 use crate::node::PathSegment;
 
 /// Take one traversal step by `PathSegment`. Tight loop body — must always
@@ -69,59 +70,112 @@ pub(crate) fn traverse_segments<'a>(
     }
 }
 
-/// [`traverse_segments`] for the evaluation root. On a wide root object the
-/// first segment is looked up with the ordered probe; a probe miss asks
-/// `miss_proves_absence` (`ContextStack::root_miss_proves_absence`: whether
-/// the root's keys are sorted, checked at most once per evaluation) whether
-/// to skip the scan. If so, misses cost O(log n) like hits. Otherwise the
-/// linear scan runs as in [`traverse_segments`]. Hits never pay for the
-/// check. Later segments are ordinary.
+/// The pairs of `av` when it is the evaluation root and wide enough for the
+/// ordered probe: the one object whose misses
+/// [`ContextStack::root_miss_proves_absence`] can answer without a scan.
+/// Narrow objects, the common case, cost one width compare.
+#[inline(always)]
+fn wide_root_pairs<'a>(
+    ctx: &ContextStack<'a>,
+    av: &'a DataValue<'a>,
+) -> Option<&'a [(&'a str, DataValue<'a>)]> {
+    match *av {
+        DataValue::Object(pairs)
+            if pairs.len() >= ORDERED_PROBE_MIN_PAIRS && std::ptr::eq(av, ctx.root_input()) =>
+        {
+            Some(pairs)
+        }
+        _ => None,
+    }
+}
+
+/// `key` in the wide root object, by the ordered probe. On a miss,
+/// `root_miss_proves_absence` says whether the root's keys are sorted
+/// (checked at most once per evaluation). If so, misses cost O(log n) like
+/// hits; otherwise the linear scan runs. Hits never pay for the check.
+#[cold]
+#[inline(never)]
+fn wide_root_field<'a>(
+    ctx: &mut ContextStack<'a>,
+    pairs: &'a [(&'a str, DataValue<'a>)],
+    key: &str,
+) -> Option<&'a DataValue<'a>> {
+    match sorted_object_lookup_field(pairs, key) {
+        Some(hit) => Some(hit),
+        None if ctx.root_miss_proves_absence() => None,
+        None => linear_object_lookup_field(pairs, key),
+    }
+}
+
+/// [`object_lookup_field`] on `av`, which may be the evaluation root (see
+/// [`wide_root_field`]). `None` for anything but an object.
+#[inline]
+pub(crate) fn field_in<'a>(
+    ctx: &mut ContextStack<'a>,
+    av: &'a DataValue<'a>,
+    key: &str,
+) -> Option<&'a DataValue<'a>> {
+    if let Some(pairs) = wide_root_pairs(ctx, av) {
+        return wide_root_field(ctx, pairs, key);
+    }
+    match *av {
+        DataValue::Object(pairs) => object_lookup_field(pairs, key),
+        _ => None,
+    }
+}
+
+/// [`traverse_segments`] on `av`, which may be the evaluation root: the
+/// first segment is then looked up by [`wide_root_field`]. Later segments
+/// are ordinary.
 ///
 /// `inline(always)` with the wide branch out of line: this sits on the
 /// root-scope `var` fast path, where narrow roots (the common case) must
 /// cost one width compare and no call.
 #[inline(always)]
-pub(crate) fn traverse_root_segments<'a>(
-    root: &'a DataValue<'a>,
+pub(crate) fn traverse_segments_in<'a>(
+    ctx: &mut ContextStack<'a>,
+    av: &'a DataValue<'a>,
     segments: &[PathSegment],
-    miss_proves_absence: impl FnOnce() -> bool,
 ) -> Option<&'a DataValue<'a>> {
-    if let &DataValue::Object(pairs) = root
-        && pairs.len() >= ORDERED_PROBE_MIN_PAIRS
+    if let Some(pairs) = wide_root_pairs(ctx, av)
         && !segments.is_empty()
     {
-        return traverse_wide_root(pairs, segments, miss_proves_absence);
+        return traverse_wide_root(ctx, pairs, segments);
     }
-    traverse_segments(root, segments)
+    traverse_segments(av, segments)
 }
 
-/// The wide-root branch of [`traverse_root_segments`]; `segments` is
+/// The wide-root branch of [`traverse_segments_in`]; `segments` is
 /// non-empty.
 #[cold]
 #[inline(never)]
 fn traverse_wide_root<'a>(
+    ctx: &mut ContextStack<'a>,
     pairs: &'a [(&'a str, DataValue<'a>)],
     segments: &[PathSegment],
-    miss_proves_absence: impl FnOnce() -> bool,
 ) -> Option<&'a DataValue<'a>> {
     let (first, rest) = segments.split_first()?;
     let (PathSegment::Field(key) | PathSegment::FieldOrIndex(key, _)) = first;
-    let key: &str = key.as_ref();
-    let cur = match sorted_object_lookup_field(pairs, key) {
-        Some(hit) => hit,
-        None if miss_proves_absence() => return None,
-        None => linear_object_lookup_field(pairs, key)?,
-    };
+    let cur = wide_root_field(ctx, pairs, key.as_ref())?;
     traverse_segments(cur, rest)
 }
 
-/// Allocation-free segments-exists check. Companion of [`traverse_segments`]
-/// for compile-time-parsed paths where the leaf value isn't consumed. A thin
-/// `.is_some()` wrapper; `traverse_segments` is `#[inline(always)]` so codegen
-/// is identical to a hand-rolled walk.
-#[inline(always)]
-pub(crate) fn path_exists_segments<'a>(av: &'a DataValue<'a>, segments: &[PathSegment]) -> bool {
-    traverse_segments(av, segments).is_some()
+/// [`access_path_str_ref`] on `av`, which may be the evaluation root: the
+/// first segment is then looked up by [`wide_root_field`].
+#[inline]
+pub(crate) fn access_path_str_in<'a>(
+    ctx: &mut ContextStack<'a>,
+    av: &'a DataValue<'a>,
+    path: &str,
+) -> Option<&'a DataValue<'a>> {
+    if let Some(pairs) = wide_root_pairs(ctx, av)
+        && !path.is_empty()
+    {
+        let mut segments = path.split('.');
+        let cur = wide_root_field(ctx, pairs, segments.next()?)?;
+        return segments.try_fold(cur, step_str);
+    }
+    access_path_str_ref(av, path)
 }
 
 /// Walk a dot-notation `path` on `&'a DataValue<'a>`.
@@ -143,23 +197,17 @@ pub(crate) fn access_path_str_ref<'a>(
     Some(cur)
 }
 
-/// Allocation-free path-exists check on `&DataValue`. Used by `missing` /
-/// `missing_some` where the leaf value isn't consumed. A thin `.is_some()`
-/// wrapper over [`access_path_str_ref`].
-#[inline]
-pub(crate) fn path_exists_str<'a>(av: &'a DataValue<'a>, path: &str) -> bool {
-    access_path_str_ref(av, path).is_some()
-}
-
 /// Apply a single evaluated path element (string field, numeric index) to an
 /// arena value. Mirrors the (deleted) value-mode `apply_path_element_ref` for
-/// the multi-arg `val` form where each arg is evaluated separately.
+/// the multi-arg `val` form where each arg is evaluated separately. `cur` may
+/// be the evaluation root (see [`wide_root_field`]).
 pub(crate) fn apply_path_element<'a>(
+    ctx: &mut ContextStack<'a>,
     cur: &'a DataValue<'a>,
     elem: &DataValue<'_>,
 ) -> Option<&'a DataValue<'a>> {
     if let Some(s) = elem.as_str() {
-        return access_path_str_ref(cur, s);
+        return access_path_str_in(ctx, cur, s);
     }
     if let Some(i) = elem.as_i64()
         && i >= 0
@@ -169,7 +217,7 @@ pub(crate) fn apply_path_element<'a>(
             DataValue::Array(items) => items.get(idx),
             // itoa renders the numeric key on the stack, skipping the
             // heap `String` that `i.to_string()` paid per lookup.
-            DataValue::Object(_) => access_path_str_ref(cur, itoa::Buffer::new().format(i)),
+            DataValue::Object(_) => access_path_str_in(ctx, cur, itoa::Buffer::new().format(i)),
             _ => None,
         };
     }

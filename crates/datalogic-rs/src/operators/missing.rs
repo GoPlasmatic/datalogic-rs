@@ -3,11 +3,13 @@ use crate::{Engine, Result};
 // =============================================================================
 // Arena-mode missing / missing_some
 //
-// Path lookups walk `&DataValue` natively via `path_exists_*`.
+// Path lookups walk `&DataValue` natively. The current data may be the evaluation
+// root, whose misses the `*_in` lookups can answer without a scan.
 // =============================================================================
 
 use super::eager::Cx;
 use super::extract::{Any, RestArgs};
+use crate::arena::value::{access_path_str_in, traverse_segments_in};
 use crate::arena::{ContextStack, DataValue};
 use bumpalo::Bump;
 
@@ -79,6 +81,7 @@ fn eval_missing_some_dynamic<'a>(
             items.iter().any(|it| {
                 it.as_str().is_some_and(|p| {
                     check_path(
+                        ctx,
                         p,
                         lookup,
                         &mut missing,
@@ -113,7 +116,7 @@ use crate::node::{
 
 /// Evaluate a `missing` op whose static literal-string paths have been
 /// pre-parsed into segments. Static paths walk via
-/// `path_exists_segments`; dynamic args use the runtime path string.
+/// `traverse_segments_in`; dynamic args use the runtime path string.
 ///
 /// Defers the per-call bumpalo `Vec` allocation until the first missing
 /// path is found. The dominant case in real workloads (and in
@@ -132,7 +135,7 @@ pub(crate) fn evaluate_compiled_missing<'a>(
     for arg in data.args.iter() {
         match arg {
             CompiledMissingArg::Now((path, segments)) => {
-                if !crate::arena::value::path_exists_segments(lookup, segments) {
+                if traverse_segments_in(ctx, lookup, segments).is_none() {
                     missing
                         .get_or_insert_with(|| {
                             bumpalo::collections::Vec::with_capacity_in(data.args.len(), arena)
@@ -180,7 +183,7 @@ pub(crate) fn evaluate_compiled_missing_some<'a>(
             let mut missing: Option<bumpalo::collections::Vec<'a, DataValue<'a>>> = None;
             let mut present = 0usize;
             for (path, segments) in paths.iter() {
-                if crate::arena::value::path_exists_segments(lookup, segments) {
+                if traverse_segments_in(ctx, lookup, segments).is_some() {
                     present += 1;
                     if present >= min_present {
                         return Ok(crate::arena::singletons::singleton_empty_array());
@@ -225,7 +228,9 @@ pub(crate) fn min_present(av: &DataValue<'_>) -> usize {
 }
 
 #[inline]
+#[allow(clippy::too_many_arguments)]
 fn check_path<'a>(
+    ctx: &mut ContextStack<'a>,
     path: &'a str,
     lookup: &'a DataValue<'a>,
     missing: &mut Option<bumpalo::collections::Vec<'a, DataValue<'a>>>,
@@ -234,7 +239,7 @@ fn check_path<'a>(
     min_present: usize,
     arena: &'a Bump,
 ) -> bool {
-    if !crate::arena::value::path_exists_str(lookup, path) {
+    if access_path_str_in(ctx, lookup, path).is_none() {
         // The path already lives for `'a` (arena or rule data): borrowed.
         missing
             .get_or_insert_with(|| bumpalo::collections::Vec::with_capacity_in(cap, arena))
@@ -265,7 +270,7 @@ fn accumulate_dynamic_missing<'a>(
             ctx.charge(items.len() as u64)?;
             for it in *items {
                 if let Some(path) = it.as_str()
-                    && !crate::arena::value::path_exists_str(lookup, path)
+                    && access_path_str_in(ctx, lookup, path).is_none()
                 {
                     missing
                         .get_or_insert_with(|| {
@@ -275,7 +280,7 @@ fn accumulate_dynamic_missing<'a>(
                 }
             }
         }
-        DataValue::String(s) if !crate::arena::value::path_exists_str(lookup, s) => {
+        DataValue::String(s) if access_path_str_in(ctx, lookup, s).is_none() => {
             missing
                 .get_or_insert_with(|| bumpalo::collections::Vec::with_capacity_in(cap, arena))
                 .push(DataValue::String(s));

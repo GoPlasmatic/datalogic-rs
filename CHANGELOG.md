@@ -22,6 +22,10 @@ under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.
   included) benefit only if they serialize with sorted keys. Rust
   `serde_json::Value` input is sorted unless something in the build
   enables serde_json's `preserve_order` feature. Contributed by @aepfli.
+- **The same for the other lookups (#93):** `missing`, `missing_some`,
+  `exists`, and `var` / `val` with a computed or several-segment path. A
+  computed path without dots is also looked up once instead of twice when
+  its key is absent.
 - **Dependency updates.** Every lockfile is refreshed. Python binding:
   pyo3 and pythonize 0.30. JVM: jackson-databind 2.23.1. UI: `@xyflow/react`
   12.12.1 (its bundled base styles are regenerated). The minimum versions of

@@ -456,7 +456,7 @@ Dev-only, never published. Six binaries share `src/lib.rs`: `self`
 `tools/benchmark/boundary/`), `profile_macro` (hammers one macro
 suite in a hot loop as a feeder for samply / Instruments),
 `projection` (evaluation over a large context, with and without read
-projection), and `wide_lookup` (root-scope `var` hits and misses in wide
+projection), and `wide_lookup` (root-scope lookup hits and misses in wide
 objects, sorted and unsorted, plus narrow roots). Suites are read
 through the core tests' shared loader
 (`crates/datalogic-rs/tests/common/suite.rs`), so each case compiles on

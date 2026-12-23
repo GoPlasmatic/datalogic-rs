@@ -7,6 +7,7 @@
 
 use super::{array_get, array_len, current_data};
 use crate::Result;
+use crate::arena::value::{field_in, traverse_segments_in};
 use crate::arena::{ContextStack, DataValue};
 use crate::node::PathSegment;
 use crate::operators::eager::Cx;
@@ -24,8 +25,11 @@ pub(crate) fn evaluate_exists_compiled<'a>(
     super::debug_check_binding(binding, scope_level, ctx);
     // Root binding: walk the input directly (no clone, no frame access).
     if binding == crate::node::ScopeBinding::Root {
-        let found = segments.is_empty()
-            || crate::arena::value::traverse_segments(ctx.root_input(), segments).is_some();
+        let found = segments.is_empty() || {
+            let root = ctx.root_input();
+            traverse_segments_in(ctx, root, segments)
+        }
+        .is_some();
         return Ok(crate::arena::singletons::singleton_bool(found));
     }
 
@@ -43,26 +47,6 @@ pub(crate) fn evaluate_exists_compiled<'a>(
     let found =
         segments.is_empty() || crate::arena::value::traverse_segments(av, segments).is_some();
     Ok(crate::arena::singletons::singleton_bool(found))
-}
-
-/// Test whether `key` exists on an arena Object. Matches the value-mode
-/// `obj.contains_key` semantics — Null values still count as present.
-#[inline]
-fn object_contains(av: &DataValue<'_>, key: &str) -> bool {
-    match av {
-        DataValue::Object(pairs) => crate::arena::value::object_lookup_field(pairs, key).is_some(),
-        _ => false,
-    }
-}
-
-/// Step into an arena Object at `key`. Returns `None` for non-objects or
-/// missing keys.
-#[inline]
-fn object_step<'a>(av: &'a DataValue<'a>, key: &str) -> Option<&'a DataValue<'a>> {
-    match av {
-        DataValue::Object(pairs) => crate::arena::value::object_lookup_field(pairs, key),
-        _ => None,
-    }
 }
 
 /// `exists`: whether the path is present in the current data. Mirrors
@@ -83,7 +67,7 @@ pub(crate) fn exists<'a>(
 
     if rest.is_empty() {
         if let Some(s) = first.as_str() {
-            return Ok(object_contains(cur, s));
+            return Ok(field_in(cx.ctx, cur, s).is_some());
         }
         let Some(arr_len) = array_len(first) else {
             return Ok(false);
@@ -99,9 +83,9 @@ pub(crate) fn exists<'a>(
                 return Ok(false);
             };
             if i == arr_len - 1 {
-                return Ok(object_contains(walk, seg));
+                return Ok(field_in(cx.ctx, walk, seg).is_some());
             }
-            match object_step(walk, seg) {
+            match field_in(cx.ctx, walk, seg) {
                 Some(next) => walk = next,
                 None => return Ok(false),
             }
@@ -119,8 +103,8 @@ pub(crate) fn exists<'a>(
         let Some(seg) = rest.get(i, cx)?.as_str() else {
             return Ok(false);
         };
-        walk = walk.and_then(|w| object_step(w, prev));
+        walk = walk.and_then(|w| field_in(cx.ctx, w, prev));
         prev = seg;
     }
-    Ok(walk.is_some_and(|w| object_contains(w, prev)))
+    Ok(walk.is_some_and(|w| field_in(cx.ctx, w, prev).is_some()))
 }

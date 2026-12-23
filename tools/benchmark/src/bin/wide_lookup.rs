@@ -1,5 +1,5 @@
-//! Root-scope `var` lookups in wide objects: hits and misses, sorted and
-//! unsorted roots, plus narrow roots and few-read rules (the cost of the
+//! Root-scope lookups in wide objects (`var`, `missing`, `missing_some`,
+//! `exists`, computed paths): hits and misses, sorted and unsorted roots, plus narrow roots and few-read rules (the cost of the
 //! one-time sortedness check).
 //!
 //! Usage: `wide_lookup [keys]` (default 1000). Prints the best of 7
@@ -92,6 +92,37 @@ fn main() {
         &half_misses,
         unsorted,
     );
+    // The other operators that look keys up in the root, half misses.
+    let names: Vec<String> = (1..=2 * keys).map(|i| format!(r#""Key-{i}""#)).collect();
+    let names = names.join(",");
+    let every = |op: &str, item: &str| {
+        let items: Vec<String> = (1..=2 * keys)
+            .map(|i| item.replace("{i}", &i.to_string()))
+            .collect();
+        format!(r#"{{"{op}":[{}]}}"#, items.join(","))
+    };
+    for (label, rule) in [
+        ("missing", format!(r#"{{"missing":[{names}]}}"#)),
+        (
+            "missing_some",
+            format!(r#"{{"missing_some":[{},[{names}]]}}"#, 2 * keys),
+        ),
+        ("exists", every("cat", r#"{"exists":"Key-{i}"}"#)),
+        (
+            "computed var",
+            every("or", r#"{"var":{"cat":["Key-",{i}]}}"#),
+        ),
+    ] {
+        let rule = engine.compile(&*rule).expect("compiles");
+        for (order, data) in [("sorted", sorted), ("unsorted", unsorted)] {
+            time(
+                &format!("{label}: {} reads, half misses, {order}", 2 * keys),
+                &engine,
+                &rule,
+                data,
+            );
+        }
+    }
     time("3 reads, sorted wide root", &engine, &few, sorted);
     time("3 reads, unsorted wide root", &engine, &few, unsorted);
     time("3 reads, narrow root (8 keys)", &engine, &few, narrow);

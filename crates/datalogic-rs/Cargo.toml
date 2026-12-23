@@ -358,7 +358,7 @@ required-features = ["serde_json", "trace"]
 
 [[test]]
 name = "sorted_root_test"
-required-features = ["serde_json"]
+required-features = ["serde_json", "templating", "ext-control"]
 
 [[test]]
 name = "trace_pointers_test"

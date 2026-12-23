@@ -1104,12 +1104,20 @@ mod tests {
     }
 
     /// The sorted-root fast path has to turn on: answers are the same when it
-    /// never does, so only this test notices. Drives the lookup the way the
-    /// root-scope `var` path does, and checks the state after each miss.
+    /// never does, so only this test notices. Drives each lookup that takes
+    /// the context, and checks the state after each miss.
     #[test]
     fn root_sortedness_is_checked_on_the_eighth_miss() {
-        use crate::arena::value::{ORDERED_PROBE_MIN_PAIRS, traverse_root_segments};
+        use crate::arena::value::{
+            ORDERED_PROBE_MIN_PAIRS, access_path_str_in, field_in, traverse_segments_in,
+        };
         use crate::node::PathSegment;
+
+        type Lookup =
+            for<'a> fn(&mut ContextStack<'a>, &'a DataValue<'a>, &str) -> Option<&'a DataValue<'a>>;
+        let lookups: [Lookup; 3] = [field_in, access_path_str_in, |ctx, av, key| {
+            traverse_segments_in(ctx, av, &[PathSegment::Field(key.into())])
+        }];
 
         let arena = Bump::new();
         let sorted: Vec<(&str, DataValue<'_>)> = (0..ORDERED_PROBE_MIN_PAIRS)
@@ -1120,32 +1128,29 @@ mod tests {
             .collect();
         let mut unsorted = sorted.clone();
         unsorted.reverse();
-        let absent = [PathSegment::Field("absent".into())];
-        let present = [PathSegment::Field(
-            sorted[ORDERED_PROBE_MIN_PAIRS / 2].0.into(),
-        )];
+        let present = sorted[ORDERED_PROBE_MIN_PAIRS / 2].0;
 
         for (pairs, is_sorted) in [(sorted, true), (unsorted, false)] {
             let root = DataValue::Object(arena.alloc_slice_clone(&pairs));
-            let mut ctx = ContextStack::new(&root, false);
+            // The same pairs, but not the root: never counted.
+            let other = DataValue::Object(arena.alloc_slice_clone(&pairs));
+            for lookup in lookups {
+                let mut ctx = ContextStack::new(&root, false);
+                for _ in 1..ROOT_MISSES_BEFORE_CHECK {
+                    assert!(lookup(&mut ctx, &root, "absent").is_none());
+                    assert!(lookup(&mut ctx, &other, "absent").is_none());
+                    assert_eq!(ctx.root_sorted, None, "checked too early");
+                }
+                assert!(lookup(&mut ctx, &root, present).is_some());
+                if is_sorted {
+                    assert_eq!(ctx.root_sorted, None, "a hit is not a miss");
+                }
 
-            for _ in 1..ROOT_MISSES_BEFORE_CHECK {
-                let miss =
-                    traverse_root_segments(&root, &absent, || ctx.root_miss_proves_absence());
-                assert!(miss.is_none());
-                assert_eq!(ctx.root_sorted, None, "checked too early");
+                assert!(lookup(&mut ctx, &root, "absent").is_none());
+                assert_eq!(ctx.root_sorted, Some(is_sorted));
+                assert!(lookup(&mut ctx, &root, present).is_some());
+                assert_eq!(ctx.root_miss_proves_absence(), is_sorted);
             }
-            if is_sorted {
-                let hit =
-                    traverse_root_segments(&root, &present, || ctx.root_miss_proves_absence());
-                assert!(hit.is_some());
-                assert_eq!(ctx.root_sorted, None, "a hit is not a miss");
-            }
-
-            let miss = traverse_root_segments(&root, &absent, || ctx.root_miss_proves_absence());
-            assert!(miss.is_none());
-            assert_eq!(ctx.root_sorted, Some(is_sorted));
-            assert_eq!(ctx.root_miss_proves_absence(), is_sorted);
         }
     }
 

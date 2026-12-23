@@ -1,4 +1,8 @@
-#![cfg(feature = "serde_json")]
+#![cfg(all(
+    feature = "serde_json",
+    feature = "templating",
+    feature = "ext-control"
+))]
 //! A wide root whose keys are sorted answers a missing key without a scan
 //! (`ContextStack::root_sorted`); the answers are the same as for the same
 //! data in any other order, and for narrow roots.
@@ -6,9 +10,24 @@
 use datalogic_rs::Engine;
 use serde_json::{Value, json};
 
-/// `n` pairs `"kNNN": NNN` as JSON text, keys in the given order.
-fn object(keys: impl Iterator<Item = usize>) -> String {
-    let pairs: Vec<String> = keys.map(|i| format!(r#""k{i:03}":{i}"#)).collect();
+/// Paths that hit and miss, more than 8 misses among them.
+const MIXED: [&str; 16] = [
+    "m1", "k001", "m2", "m3.x", "nested.a", "m4", "nested.z", "m5", "m6", "m7", "m8", "m9", "k002",
+    "zz", "", "k003.x",
+];
+
+/// An object of `n` pairs `"kNNN": NNN` and a few others as JSON text, in the
+/// order `arrange` puts the sorted pairs.
+fn object(n: usize, arrange: impl Fn(Vec<String>) -> Vec<String>) -> String {
+    let mut pairs = vec![
+        r#""345":"number""#.to_string(),
+        r#""7":"seven""#.to_string(),
+        r#""dotted.key":"dotted""#.to_string(),
+    ];
+    pairs.extend((0..n).map(|i| format!(r#""k{i:03}":{i}"#)));
+    pairs.push(r#""nested":{"a":null}"#.to_string());
+    pairs.push(format!(r#""paths":{}"#, json!(MIXED)));
+    let pairs = arrange(pairs);
     format!("{{{}}}", pairs.join(","))
 }
 
@@ -18,7 +37,7 @@ fn eval(engine: &Engine, logic: &Value, data: &str) -> Value {
 
 #[test]
 fn sorted_and_unsorted_roots_answer_alike() {
-    let engine = Engine::new();
+    let engine = Engine::builder().with_templating(true).build();
     let rules = [
         json!({"var": "k007"}),
         json!({"var": "k099"}),
@@ -40,15 +59,45 @@ fn sorted_and_unsorted_roots_answer_alike() {
             {"var": "m10"}, {"var": ["k700", "dflt"]}, {"var": "k000"}, {"var": "k099"},
             {"var": "a"}, {"var": "l"}
         ]}),
+        // The same, more than 8 misses each, through the other lookups:
+        // compiled and computed `missing` / `missing_some`, `exists`, and
+        // `val` with computed, dotted, numeric and several-segment paths.
+        json!({"missing": MIXED}),
+        json!({"missing": {"var": "paths"}}),
+        json!({"missing_some": [3, MIXED]}),
+        json!({"missing_some": [99, {"var": "paths"}]}),
+        json!({"map": [{"var": "paths"}, {"exists": "k003"}]}),
+        json!([
+            {"exists": "m1"}, {"exists": ["m2", "x"]}, {"exists": "m3"}, {"exists": "m4"},
+            {"exists": "m5"}, {"exists": "m6"}, {"exists": "m7"}, {"exists": "m8"},
+            {"exists": "m9"}, {"exists": "k007"}, {"exists": ["nested", "b"]},
+            {"exists": {"cat": ["k0", "07"]}}, {"exists": {"cat": ["m", "1"]}},
+            {"exists": [{"cat": ["nes", "ted"]}, "a"]}, {"exists": [{"cat": ["nes", "ted"]}, "z"]}
+        ]),
+        json!({"map": [{"var": "paths"}, {"val": [[1], {"var": ""}]}]}),
+        json!({"map": [{"var": "paths"}, {"val": [[1], {"var": ""}, "a"]}]}),
+        json!([
+            {"val": {"cat": ["m", "1"]}}, {"val": {"cat": ["m", "2"]}}, {"val": {"cat": ["m.", "3"]}},
+            {"val": {"cat": ["m", "4"]}}, {"val": {"cat": ["m", "5"]}}, {"val": {"cat": ["m", "6"]}},
+            {"val": {"cat": ["m", "7"]}}, {"val": {"cat": ["m", "8"]}}, {"val": {"cat": ["m", "9"]}},
+            {"val": {"cat": ["k0", "07"]}}, {"val": {"cat": ["nested", ".a"]}},
+            {"val": {"cat": ["nested", ".a."]}}, {"val": {"cat": ["dotted", ".key"]}},
+            {"val": {"+": [3, 4]}}, {"val": {"+": [3, 5]}}, {"val": {"+": [300, 45]}},
+            {"val": [{"cat": ["nes", "ted"]}, "a"]}, {"val": [{"cat": ["m", "1"]}, "a"]},
+            {"var": [{"cat": ["m", "1"]}, "dflt"]}
+        ]),
     ];
-    for n in [8usize, 31, 32, 100] {
-        let sorted = object(0..n);
-        let reversed = object((0..n).rev());
-        let interleaved = object(
-            (0..n)
-                .filter(|i| i % 2 == 0)
-                .chain((0..n).filter(|i| i % 2 == 1)),
-        );
+    for n in [3usize, 26, 27, 100] {
+        let sorted = object(n, |pairs| pairs);
+        let reversed = object(n, |mut pairs| {
+            pairs.reverse();
+            pairs
+        });
+        let interleaved = object(n, |pairs| {
+            let (even, odd): (Vec<_>, Vec<_>) =
+                pairs.into_iter().enumerate().partition(|(i, _)| i % 2 == 0);
+            even.into_iter().chain(odd).map(|(_, pair)| pair).collect()
+        });
         for rule in &rules {
             let want = eval(&engine, rule, &sorted);
             assert_eq!(
