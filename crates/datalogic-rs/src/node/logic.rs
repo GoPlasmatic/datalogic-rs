@@ -83,10 +83,12 @@ pub struct Logic {
     pub(crate) refold: Option<Box<Refold>>,
 }
 
-/// How many differently-configured engines keep their own compile of one
-/// rule (see [`Logic::for_engine`]). Past that, an engine evaluates the
-/// rule as first compiled.
-const REFOLD_SLOTS: usize = 4;
+/// Slots in the first chunk of [`Refold::others`]; each later chunk has
+/// twice as many as the one before.
+const REFOLD_FIRST_CHUNK: usize = 4;
+
+/// Chunks in [`Refold::others`]: room for about two million settings.
+const REFOLD_CHUNKS: usize = 19;
 
 /// The source of a rule whose constants were folded under the compiling
 /// engine's settings, and that rule compiled again on engines with other
@@ -95,61 +97,89 @@ const REFOLD_SLOTS: usize = 4;
 pub(crate) struct Refold {
     source: datavalue::OwnedDataValue,
     templating: bool,
-    /// The compiling engine's `Engine::fold_fingerprint`.
+    settings: FoldSettings,
+    /// One compile per distinct setting, filled in order on first use.
+    /// Chunks are allocated as they are reached and never move, so a
+    /// filled slot can be borrowed while others are added. An entry lives
+    /// as long as the rule: evaluating one rule on ever more custom
+    /// truthiness closures keeps a compile for each.
+    others: [std::sync::OnceLock<Box<[RefoldSlot]>>; REFOLD_CHUNKS],
+}
+
+type RefoldSlot = std::sync::OnceLock<(FoldSettings, Box<Logic>)>;
+
+/// The identity of the settings a rule was folded under.
+#[derive(Clone)]
+struct FoldSettings {
+    /// `Engine::fold_fingerprint`.
     fingerprint: u64,
-    /// `(fingerprint, rule compiled on an engine with it)`, filled on
-    /// first use.
-    others: [std::sync::OnceLock<(u64, Box<Logic>)>; REFOLD_SLOTS],
+    /// The fingerprint identifies a custom truthiness closure by address.
+    /// Holding the closure keeps a later one from being allocated at the
+    /// same address and passing for it.
+    _truthy: crate::TruthyEvaluator,
+}
+
+impl FoldSettings {
+    fn of(engine: &crate::Engine) -> Self {
+        Self {
+            fingerprint: engine.fold_fingerprint(),
+            _truthy: engine.config().truthy_evaluator.clone(),
+        }
+    }
 }
 
 impl Refold {
+    /// For a rule from `source` just compiled on `engine`.
     pub(crate) fn new(
         source: datavalue::OwnedDataValue,
         templating: bool,
-        fingerprint: u64,
+        engine: &crate::Engine,
     ) -> Self {
         Self {
             source,
             templating,
-            fingerprint,
+            settings: FoldSettings::of(engine),
             others: Default::default(),
         }
     }
 
-    /// The rule compiled on `engine`, from a slot holding `engine`'s
-    /// fingerprint or one filled now. `None` when the compile fails (the
-    /// engine lacks an operator the rule uses, say) or every slot holds
-    /// another fingerprint.
+    /// The rule compiled on `engine`, from the slot holding its settings or
+    /// one filled now. `None` when the compile fails.
     #[cold]
     fn on(&self, engine: &crate::Engine) -> Option<&Logic> {
         let fingerprint = engine.fold_fingerprint();
-        for slot in &self.others {
-            if let Some((held, logic)) = slot.get()
-                && *held == fingerprint
-            {
-                return Some(logic);
-            }
-        }
-        let mut pending: Option<Box<Logic>> = None;
-        for slot in &self.others {
-            if slot.get().is_none() {
-                let boxed = match pending.take() {
-                    Some(b) => b,
-                    None => Box::new(
-                        Logic::compile_for_refold(&self.source, engine, self.templating).ok()?,
-                    ),
-                };
-                // Another thread may fill the slot first; keep our boxed
-                // `Logic` on contention so the next empty slot can take it
-                // without recompiling.
-                if let Err((_, returned)) = slot.set((fingerprint, boxed)) {
-                    pending = Some(returned);
+        let mut pending: Option<(FoldSettings, Box<Logic>)> = None;
+        for (i, chunk) in self.others.iter().enumerate() {
+            let slots = chunk.get_or_init(|| {
+                (0..REFOLD_FIRST_CHUNK << i)
+                    .map(|_| RefoldSlot::new())
+                    .collect()
+            });
+            for slot in slots {
+                // Slots fill in order, so the first empty one means no slot
+                // has these settings.
+                if slot.get().is_none() {
+                    let entry = match pending.take() {
+                        Some(entry) => entry,
+                        None => (
+                            FoldSettings::of(engine),
+                            Box::new(
+                                Logic::compile_for_refold(&self.source, engine, self.templating)
+                                    .ok()?,
+                            ),
+                        ),
+                    };
+                    // Another thread may fill the slot first; keep our
+                    // compile for the next one.
+                    if let Err(returned) = slot.set(entry) {
+                        pending = Some(returned);
+                    }
                 }
-            }
-            if let Some((held, logic)) = slot.get()
-                && *held == fingerprint
-            {
-                return Some(logic);
+                if let Some((held, logic)) = slot.get()
+                    && held.fingerprint == fingerprint
+                {
+                    return Some(logic);
+                }
             }
         }
         None
@@ -213,7 +243,7 @@ impl Logic {
         match &self.refold {
             Some(refold)
                 if self.engine_id != engine.id()
-                    && refold.fingerprint != engine.fold_fingerprint() =>
+                    && refold.settings.fingerprint != engine.fold_fingerprint() =>
             {
                 refold.on(engine).unwrap_or(self)
             }

@@ -1,5 +1,5 @@
 //! Compile-phase: walk an [`OwnedDataValue`] rule tree into the engine's
-//! [`CompiledNode`] representation, with operator-specific specialisations
+//! [`crate::node::CompiledNode`] representation, with operator-specific specialisations
 //! and (when an engine is available) optimisation + constant-folding passes.
 //!
 //! The entry points live here; the heavy lifting is split across
@@ -129,7 +129,7 @@ impl Logic {
             logic.refold = Some(Box::new(crate::node::Refold::new(
                 logic_src.into_owned(),
                 templating,
-                engine.fold_fingerprint(),
+                engine,
             )));
         }
         Ok(logic)

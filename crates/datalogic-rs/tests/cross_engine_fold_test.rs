@@ -224,3 +224,92 @@ fn a_template_compiled_on_one_engine_is_compiled_again_as_a_template() {
         r#"{"ratio":null,"name":"x"}"#
     );
 }
+
+/// Every distinct setting gets its own compile, however many there are.
+/// Past the fourth, the rule used to run as first compiled.
+#[test]
+fn any_number_of_settings_is_followed() {
+    let rule = r#"{"/": [10.5, 0]}"#;
+    let logic = Engine::new().compile(rule).unwrap();
+    let divisions = [
+        DivisionByZeroHandling::ReturnInfinity,
+        DivisionByZeroHandling::ReturnNull,
+        DivisionByZeroHandling::ThrowError,
+        DivisionByZeroHandling::ReturnSaturated,
+    ];
+    let mut engines = Vec::new();
+    for division in &divisions {
+        for loose_errors in [true, false] {
+            for null_to_zero in [true, false] {
+                engines.push(engine_with(
+                    EvaluationConfig::default()
+                        .with_division_by_zero(division.clone())
+                        .with_loose_equality_errors(loose_errors)
+                        .with_numeric_coercion(
+                            NumericCoercionConfig::default().with_null_to_zero(null_to_zero),
+                        ),
+                ));
+            }
+        }
+    }
+    // Twice: once filling the rule's compiles, once finding them.
+    for engine in engines.iter().chain(&engines) {
+        let reused = engine.session().eval_str(&logic, "null");
+        let fresh = engine.eval_str(rule, "null");
+        assert_eq!(
+            reused.map_err(|e| e.to_string()),
+            fresh.map_err(|e| e.to_string()),
+            "{:?}",
+            engine.config()
+        );
+    }
+}
+
+/// A custom truthiness closure is told from a later one, even when the
+/// first engine is gone and its closure's address could be used again.
+#[test]
+fn a_dropped_closures_address_is_not_mistaken_for_it() {
+    let custom = |zero_is_true: bool| {
+        engine_with(
+            EvaluationConfig::default()
+                .with_truthy_evaluator(TruthyEvaluator::custom(move |_| zero_is_true)),
+        )
+    };
+    for _ in 0..50 {
+        let logic = custom(true).compile(r#"{"if": [0, "T", "F"]}"#).unwrap();
+        for i in 0..20 {
+            // Dropped each time, so the next closure may take its place.
+            let zero_is_true = i % 2 == 1;
+            let got = custom(zero_is_true).session().eval_str(&logic, "null");
+            let want = if zero_is_true { r#""T""# } else { r#""F""# };
+            assert_eq!(got.unwrap(), want, "engine {i}");
+        }
+    }
+}
+
+/// Threads that need the same and different settings at once each get the
+/// right compile.
+#[test]
+fn settings_are_followed_from_many_threads() {
+    let logic = Arc::new(Engine::new().compile(r#"{"/": [10.5, 0]}"#).unwrap());
+    std::thread::scope(|scope| {
+        for i in 0..16 {
+            let logic = Arc::clone(&logic);
+            scope.spawn(move || {
+                let config = EvaluationConfig::default().with_loose_equality_errors(i % 4 < 2);
+                let (division, want) = if i % 2 == 0 {
+                    (DivisionByZeroHandling::ReturnNull, "null")
+                } else {
+                    (
+                        DivisionByZeroHandling::ReturnSaturated,
+                        "1.7976931348623157e308",
+                    )
+                };
+                let engine = engine_with(config.with_division_by_zero(division));
+                for _ in 0..50 {
+                    assert_eq!(engine.session().eval_str(&logic, "null").unwrap(), want);
+                }
+            });
+        }
+    });
+}

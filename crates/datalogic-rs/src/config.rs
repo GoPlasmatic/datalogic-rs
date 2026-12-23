@@ -458,7 +458,8 @@ impl EvaluationConfig {
 
     /// A fingerprint of the settings a compile-time fold can observe:
     /// number coercion, NaN and division handling, loose-equality errors
-    /// and truthiness (a custom truthiness closure counts by identity).
+    /// and truthiness. A custom truthiness closure counts by address, so
+    /// whoever keeps a fingerprint must also keep the closure alive.
     /// Two configs with the same fingerprint fold every constant
     /// subexpression to the same value; see `Logic::for_engine`.
     pub(crate) fn fold_fingerprint(&self) -> u64 {
