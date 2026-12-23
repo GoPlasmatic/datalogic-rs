@@ -19,21 +19,21 @@
 //!   re-entrant), `StructuredObject`, `Throw`/`Try` (error control flow),
 //!   `Now` (time), and `Fractional`/`SemVer` (kept dynamic by policy, see
 //!   `opcode_is_static`) disqualify a subtree. `Var`/`Missing`/`Exists`
-//!   remain eligible — they read context, which the runtime gate pins.
-//! - **Context (runtime):** the memo is consulted only at
+//!   remain eligible: they read context, which the next gate pins.
+//! - **Context (compile time):** positions that evaluate under a pushed
+//!   frame (iterator bodies and `try` catch arms) are never wrapped
+//!   ([`child_never_cacheable`]). Every wrapper therefore runs at
 //!   `ctx.depth() == 0`, where every context read resolves against the
 //!   root (up-level `val`s clamp to root), so a pure subtree is a function
-//!   of (root data, engine config) alone.
+//!   of (root data, engine config) alone. Nothing checks this at runtime
+//!   in a release build; `dispatch_cse` only has a debug assertion.
 //!
-//! # Compile-time cacheability prediction
+//! # Wrappers that pay off
 //!
-//! The runtime gate is authoritative for correctness, but the pass also
-//! predicts at compile time which wrappers could actually pay off, so
-//! rules never carry dead memo dispatch:
+//! Rules never carry dead memo dispatch:
 //!
-//! - positions that evaluate under a pushed frame — iterator bodies and
-//!   `try` catch arms — are neither wrapped nor counted toward the ≥ 2
-//!   occurrence threshold ([`child_never_cacheable`]);
+//! - positions under a pushed frame do not count toward the ≥ 2
+//!   occurrence threshold;
 //! - classes whose occurrences are confined to mutually exclusive `if`
 //!   value arms get no slot: only one arm runs per evaluation, so the
 //!   memo would fill without ever being read ([`has_co_occurring_pair`]).
@@ -296,26 +296,27 @@ impl<'t> Walk<'t> {
 /// arm. `try` arms co-occur too: arm N runs after arm N-1 erred, and an
 /// `Ok` memo filled before the error is legitimately reusable. `switch`
 /// case results are conservatively treated as co-occurring.)
+///
+/// The entries before a shared `if` are the path to it, so they are equal
+/// in both; only the first difference can be a shared `if`.
 fn co_occurring(a: &[(usize, u32)], b: &[(usize, u32)]) -> bool {
-    for (node_a, arm_a) in a {
-        for (node_b, arm_b) in b {
-            if node_a == node_b && arm_a != arm_b {
-                return false;
-            }
-        }
+    match a.iter().zip(b).find(|(x, y)| x != y) {
+        Some(((node_a, _), (node_b, _))) => node_a != node_b,
+        None => true,
     }
-    true
 }
 
+/// Whether any two of a class's occurrences co-occur, given in pre-order.
+///
+/// Neighbours are enough. Take occurrences `a`, `b`, `c` in that order,
+/// with `a` and `b` in different arms of one `if`, and `b` and `c` in
+/// different arms of one `if`. If the two `if`s differ, one encloses the
+/// other on `b`'s path, and the outer one separates `a` from `c` as well.
+/// If they are the same, arms are visited in order, so `a`'s comes before
+/// `c`'s. Comparing every pair made compile time quadratic in the number
+/// of arms.
 fn has_co_occurring_pair(occurrences: &[ChoicePath]) -> bool {
-    for (i, a) in occurrences.iter().enumerate() {
-        for b in occurrences.iter().skip(i + 1) {
-            if co_occurring(a, b) {
-                return true;
-            }
-        }
-    }
-    false
+    occurrences.windows(2).any(|w| co_occurring(&w[0], &w[1]))
 }
 
 /// Is `args[index]` of an `if` a *value* arm (as opposed to a condition)?
@@ -380,18 +381,19 @@ fn wrap_children(node: &mut CompiledNode, table: &ClassTable) {
     }
 }
 
-/// Compile-time prediction of argument positions whose subtrees evaluate
-/// at `depth() > 0` and could therefore never hit the runtime memo — a
-/// wrapper there is pure dispatch overhead. Skipped by both phases (no
-/// wrapping, and no occurrence counting toward the ≥ 2 threshold).
+/// Argument positions whose subtrees evaluate at `depth() > 0`, where a
+/// memoized value could be reused in the wrong frame. Skipped by both
+/// phases (no wrapping, and no occurrence counting toward the ≥ 2
+/// threshold).
 ///
 /// Delegates to [`crate::compile::scope::frames_pushed_for_child`], the
 /// single source of truth for which child positions run under a pushed
 /// context frame; see that function for the per-operator table and the
 /// reasoning behind each entry.
 ///
-/// The runtime `depth() == 0` gate remains authoritative — this predicate
-/// is an overhead optimization, not a correctness gate.
+/// This is a correctness gate, the only one in a release build:
+/// `dispatch_cse` just asserts `depth() == 0` in debug builds. Letting a
+/// framed position through makes rules return wrong results.
 fn child_never_cacheable(opcode: OpCode, index: usize, len: usize) -> bool {
     crate::compile::scope::frames_pushed_for_child(opcode, index, len) > 0
 }
@@ -404,8 +406,8 @@ fn child_never_cacheable(opcode: OpCode, index: usize, len: usize) -> bool {
 /// node in it is. Pure means evaluating it at `depth() == 0` is a function
 /// of (root data, engine config): deterministic, side-effect-free, and
 /// safe to serve from a memo on repeat occurrences. Context readers
-/// (`Var`, `Missing`, `Exists`) are pure *under the runtime depth gate* —
-/// at depth 0 they resolve against the root.
+/// (`Var`, `Missing`, `Exists`) are pure only because wrappers are kept to
+/// depth 0 ([`child_never_cacheable`]), where they resolve against the root.
 fn is_cse_pure_local(node: &CompiledNode) -> bool {
     match node {
         CompiledNode::BuiltinOperator { opcode, .. } => opcode.meta().cse_pure(),
@@ -856,6 +858,69 @@ mod tests {
 
     fn slot_count(rule: &str) -> u16 {
         Engine::new().compile(rule).unwrap().cse_slot_count
+    }
+
+    /// Appends the choice paths of random occurrences below one position,
+    /// in pre-order, the way `Walk` collects them.
+    fn random_paths(
+        rng: &mut impl FnMut(u32) -> u32,
+        depth: u32,
+        next_if: &mut usize,
+        path: &mut Vec<(usize, u32)>,
+        out: &mut Vec<super::ChoicePath>,
+    ) {
+        match rng(5) {
+            0 | 1 => out.push(path.as_slice().into()),
+            // An `if`: a condition (no entry), then its value arms.
+            2 | 3 if depth > 0 => {
+                *next_if += 1;
+                let identity = *next_if;
+                if rng(6) == 0 {
+                    random_paths(rng, depth - 1, next_if, path, out);
+                }
+                for arm in 0..1 + rng(3) {
+                    path.push((identity, arm));
+                    random_paths(rng, depth - 1, next_if, path, out);
+                    path.pop();
+                }
+            }
+            // An occurrence containing others, or siblings.
+            4 if depth > 0 && rng(4) == 0 => {
+                out.push(path.as_slice().into());
+                random_paths(rng, depth - 1, next_if, path, out);
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn comparing_neighbours_finds_every_co_occurring_pair() {
+        let conflict = |a: &[(usize, u32)], b: &[(usize, u32)]| {
+            a.iter().any(|x| b.iter().any(|y| x.0 == y.0 && x.1 != y.1))
+        };
+        let mut state = 0x9E37_79B9_u32;
+        let mut rng = |n: u32| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state % n
+        };
+        let (mut shared, mut exclusive) = (0, 0);
+        for _ in 0..50_000 {
+            let mut paths = Vec::new();
+            random_paths(&mut rng, 5, &mut 0, &mut Vec::new(), &mut paths);
+            let all_pairs = (0..paths.len())
+                .any(|i| (i + 1..paths.len()).any(|j| !conflict(&paths[i], &paths[j])));
+            assert_eq!(super::has_co_occurring_pair(&paths), all_pairs, "{paths:?}");
+            if paths.len() > 2 {
+                *(if all_pairs {
+                    &mut shared
+                } else {
+                    &mut exclusive
+                }) += 1;
+            }
+        }
+        assert!(shared > 500 && exclusive > 500, "{shared} {exclusive}");
     }
 
     #[test]

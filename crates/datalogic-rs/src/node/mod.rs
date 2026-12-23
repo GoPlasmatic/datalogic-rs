@@ -192,8 +192,8 @@ pub(crate) enum CompiledNode {
     /// A common-subexpression memo wrapper produced by the compile-time
     /// CSE pass (`crate::compile::optimize::cse`). Transparent everywhere
     /// except the dispatch hub: `dispatch_cse` consults/fills the
-    /// per-evaluation memo slot when `ctx.depth() == 0` and no tracer is
-    /// attached; every other consumer (id, serialization, static
+    /// per-evaluation memo slot when no tracer is attached (the pass wraps
+    /// only nodes that run at depth 0); every other consumer (id, serialization, static
     /// classification, trace tree, path walk) delegates to `inner`, so a
     /// wrapped tree is observably identical to an unwrapped one.
     /// Boxed to keep the enum within the 48-byte layout budget. Declared

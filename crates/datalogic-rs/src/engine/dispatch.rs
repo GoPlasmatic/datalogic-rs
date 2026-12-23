@@ -146,12 +146,12 @@ pub(super) fn dispatch_node_inner<'a>(
 // `#[inline(never)]` is load-bearing — see the comment on
 // `dispatch_node_inner`.
 
-/// Evaluate a CSE memo wrapper: consult/fill the per-evaluation slot when
-/// the double runtime gate holds. At `depth() == 0` a pure subtree is a
-/// function of (root data, engine config) only — up-level `val`s clamp to
-/// root — so the memoized borrow is context-safe; under an iterator/catch
-/// frame or an attached tracer the memo is bypassed and the wrapper
-/// degrades to a plain delegating dispatch. Only `Ok` results are cached:
+/// Evaluate a CSE memo wrapper: consult/fill the per-evaluation slot. The
+/// CSE pass only wraps positions that run at `depth() == 0`, where a pure
+/// subtree is a function of (root data, engine config) only (up-level
+/// `val`s clamp to root), so the memoized borrow is context-safe. That is
+/// not checked here in release builds. Under an attached tracer the memo
+/// is bypassed and the wrapper is a plain delegating dispatch. Only `Ok` results are cached:
 /// errors re-evaluate deterministically (e.g. after a `try` caught the
 /// first occurrence's failure).
 ///
