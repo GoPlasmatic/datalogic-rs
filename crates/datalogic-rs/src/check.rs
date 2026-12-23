@@ -556,7 +556,7 @@ impl Checker<'_> {
         if matches!(opcode, OpCode::ParseDate | OpCode::FormatDate)
             && let OwnedDataValue::Array(items) = argv
             && let Some(OwnedDataValue::String(zone)) = items.get(2)
-            && zone.parse::<chrono_tz::Tz>().is_err()
+            && crate::operators::datetime::zone::Zone::get(zone).is_none()
         {
             let mut at = pointer.clone();
             crate::node::push_pointer_token(&mut at, op);

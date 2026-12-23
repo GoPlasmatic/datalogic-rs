@@ -656,13 +656,13 @@ fn hash_owned<H: Hasher>(value: &OwnedDataValue, h: &mut H) {
         #[cfg(feature = "datetime")]
         OwnedDataValue::DateTime(d) => {
             h.write_u8(7);
-            d.dt.hash(h);
+            d.hash(h);
             d.original_offset.hash(h);
         }
         #[cfg(feature = "datetime")]
         OwnedDataValue::Duration(d) => {
             h.write_u8(8);
-            d.0.hash(h);
+            d.hash(h);
         }
         // `DataTensor`'s `Debug` is deliberately lossy (dtype, shape, byte
         // count — never the payload), so unlike the datetime arms above
@@ -834,7 +834,7 @@ fn owned_eq(a: &OwnedDataValue, b: &OwnedDataValue) -> bool {
         }
         #[cfg(feature = "datetime")]
         (OwnedDataValue::DateTime(x), OwnedDataValue::DateTime(y)) => {
-            x.dt == y.dt && x.original_offset == y.original_offset
+            x == y && x.original_offset == y.original_offset
         }
         #[cfg(feature = "datetime")]
         (OwnedDataValue::Duration(x), OwnedDataValue::Duration(y)) => x == y,

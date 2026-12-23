@@ -3,7 +3,7 @@
 #![cfg(all(feature = "datetime", feature = "templating", feature = "serde_json"))]
 
 use bumpalo::Bump;
-use chrono::{DateTime, Timelike};
+use datalogic_rs::datavalue::DataDateTime;
 use datalogic_rs::operator::EvalContext;
 use datalogic_rs::{CustomOperator, DataValue, Engine, Error, Result};
 use serde_json::json;
@@ -29,27 +29,27 @@ impl CustomOperator for IsNightOperator {
 
         let dt = parse_datetime_arena(args[0])
             .ok_or_else(|| Error::invalid_arguments("Invalid datetime argument".to_string()))?;
-        let hour = dt.hour();
+        let hour = dt.unix_seconds().rem_euclid(86_400) / 3_600;
         let is_night = !(7..19).contains(&hour);
         Ok(arena.alloc(DataValue::Bool(is_night)))
     }
 }
 
-fn parse_datetime_arena(av: &DataValue<'_>) -> Option<DateTime<chrono::Utc>> {
+fn parse_datetime_arena(av: &DataValue<'_>) -> Option<DataDateTime> {
     // Arena-resident string (e.g., from a custom op chain or input).
     if let Some(s) = av.as_str()
-        && let Ok(dt) = DateTime::parse_from_rfc3339(s)
+        && let Some(dt) = DataDateTime::parse(s)
     {
-        return Some(dt.with_timezone(&chrono::Utc));
+        return Some(dt);
     }
     // Arena-resident object — walk it for a `datetime` field.
     if let DataValue::Object(pairs) = av {
         for (k, v) in pairs.iter() {
             if *k == "datetime"
                 && let Some(s) = v.as_str()
-                && let Ok(dt) = DateTime::parse_from_rfc3339(s)
+                && let Some(dt) = DataDateTime::parse(s)
             {
-                return Some(dt.with_timezone(&chrono::Utc));
+                return Some(dt);
             }
         }
     }

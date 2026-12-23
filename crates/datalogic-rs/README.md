@@ -568,12 +568,12 @@ Runnable example: [`examples/thread_safety.rs`](https://github.com/GoPlasmatic/d
 |-------------------|---------------------------------------------------------------------------|
 | `serde_json`      | `&serde_json::Value` interop and `eval_into::<T>` typed deserialisation   |
 | `templating`      | Structure-preservation (templating) mode                                  |
-| `datetime`        | Date / time operators (pulls in `chrono` + `chrono-tz` for IANA-zone args) |
+| `datetime`        | Date / time operators (pulls in `jiff` for the clock and IANA-zone args) |
 | `trace`           | Execution-step recording for the debugger (implies `serde_json`)          |
 | `error-handling`  | `try` / `throw` operators                                                 |
 | `ext-string`, `ext-array`, `ext-object`, `ext-control`, `ext-math` | Optional operator families |
 | `flagd`           | flagd-compat operators (`fractional`, `sem_ver`); pulls in `semver`       |
-| `wasm-clock`      | JS-host clock for `now` on `wasm32-unknown-unknown` (`chrono/wasmbind`). Enable only when a JS host runs the module; never for wasmtime / wazero / Chicory (issue #47). Without it `now` traps on that target |
+| `wasm-clock`      | JS-host clock for `now` on `wasm32-unknown-unknown` (`jiff/js`). Enable only when a JS host runs the module; never for wasmtime / wazero / Chicory (issue #47). Without it `now` traps on that target |
 | `tensor`          | The `Tensor` value plus 20 marshalling-only operators over it (JSON to a model's inputs and back). No new dependency |
 | `tensor-half`     | Lifts the `f16` / `bf16` restriction on the element-wise tensor operators; pulls in `half` through datavalue |
 | `budget`          | Per-evaluation operation counter with a hard abort: `EvaluationConfig::ops_budget`, `Engine::evaluate_metered` / `evaluate_metered_report`, `Session::eval_metered` / `eval_metered_report`; makes `EvalContext::charge` count and raises `ErrorKind::BudgetExceeded` (the variant exists in every build) |

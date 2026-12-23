@@ -202,7 +202,7 @@
         }
     },
     {
-        "description": "format_date with an unknown raw chrono specifier is an error, not a panic",
+        "description": "format_date with an unknown raw % specifier is an error, not a panic",
         "rule": {"format_date": [{"datetime": "2024-01-01T00:00:00Z"}, "%Q"]},
         "data": null,
         "error": {"type": "Invalid date format"}

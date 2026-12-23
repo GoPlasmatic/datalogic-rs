@@ -2,7 +2,7 @@
 // JS error (or a rejected promise), never abort the Node process.
 //
 // The trigger was a core bug: up to 5.8.0 `format_date` with an invalid
-// chrono specifier (`%Q`) panicked inside the engine, and these tests were
+// date specifier (`%Q`) panicked inside the engine, and these tests were
 // written (and seen to abort the process without the guard) against it.
 // The core now reports that as an ordinary error, so the same calls take
 // the error path; the tests still assert that each call throws and that

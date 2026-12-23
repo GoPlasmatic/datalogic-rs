@@ -56,12 +56,11 @@ serde_json = ["dep:serde_json", "datavalue/serde_json"]
 # *operator* was removed in v5: literal scalars / arrays work inline
 # already, and templated objects belong in templating mode.
 templating = []
-# `datetime` carries chrono-tz (the compiled-in IANA tzdb) so
+# `datetime` carries jiff and its compiled-in IANA tzdb so
 # `format_date` / `parse_date` accept an optional trailing timezone name
 # ("Asia/Kolkata"). The table is compile-time data — no tzdata I/O at
-# runtime. Size-sensitive wasm embedders can shrink it with chrono-tz's
-# `CHRONO_TZ_TIMEZONE_FILTER` build-time filter.
-datetime = ["datavalue/datetime", "dep:chrono", "dep:chrono-tz"]
+# runtime.
+datetime = ["datavalue/datetime", "dep:jiff"]
 trace = ["serde_json"]
 ext-string = []
 ext-array = []
@@ -80,18 +79,18 @@ ext-math = []
 #                    in the `semver` crate, kept optional via dep:.
 flagd = ["dep:semver"]
 # JS-host clock for the `now` operator on `wasm32-unknown-unknown`
-# (browsers, Node, Deno, Workers): forwards to `chrono/wasmbind`, which
-# reads time via `js_sys::Date`. Strictly opt-in — wasmbind links
+# (browsers, Node, Deno, Workers): forwards to `jiff/js`, which
+# reads time via `js_sys::Date`. Strictly opt-in — `jiff/js` links
 # `__wbindgen_placeholder__` imports only a JS host provides, so enabling
 # it unconditionally breaks non-JS wasm runtimes (wasmtime, wazero,
 # Chicory); that was issue #47, fixed in v4.0.19 as the opt-in `wasm`
-# feature and lost in the v5 rewrite. Weak dep (`chrono?`): a no-op
-# unless `datetime` also enables chrono, and inert on non-wasm targets
-# (chrono target-gates the js-sys/wasm-bindgen deps internally). Without
+# feature and lost in the v5 rewrite. Weak dep (`jiff?`): a no-op
+# unless `datetime` also enables jiff, and inert on non-wasm targets
+# (jiff target-gates the js-sys/wasm-bindgen deps internally). Without
 # this feature, `now` on wasm32-unknown-unknown traps ("time not
-# implemented on this platform"); on WASI chrono uses the OS clock and
+# implemented on this platform"); on WASI jiff uses the OS clock and
 # this feature is unnecessary.
-wasm-clock = ["chrono?/wasmbind"]
+wasm-clock = ["jiff?/js"]
 # `budget` bounds the work one evaluation may do: a per-evaluation
 # operation counter with a hard abort. One unit per dispatched node, one
 # per item an iterator examines, and whatever an operator charges for
@@ -152,12 +151,12 @@ all-operators = [
 # feature we use.
 serde = { workspace = true }
 serde_json = { workspace = true, optional = true }
-chrono = { version = "0.4.46", default-features = false, features = ["std", "clock"], optional = true }
-# IANA timezone table for the optional trailing zone argument on
-# `format_date` / `parse_date`. 0.10.x tracks chrono 0.4.x. Rides the
-# `datetime` feature (see the feature comment above).
-chrono-tz = { version = "0.10", default-features = false, features = ["std"], optional = true }
-datavalue = { version = "0.3.3", package = "datavalue-rs", features = ["serde"] }
+# The clock behind `now`, and the IANA timezone table for the optional
+# trailing zone argument on `format_date` / `parse_date`. Only the bundled
+# table (`tzdb-bundle-always`), never the host's zoneinfo, so a rule gives
+# the same result everywhere. Datetime values and formats are datavalue's.
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"], optional = true }
+datavalue = { version = "0.4.0", package = "datavalue-rs", features = ["serde"] }
 bumpalo = { workspace = true, features = ["collections"] }
 # Number -> string rendering on the `cat` / string-coercion hot path
 # (`arena::value::strings`). Both render digits without the `core::fmt`
@@ -356,6 +355,10 @@ required-features = ["serde_json"]
 [[test]]
 name = "to_json_round_trip_test"
 required-features = ["serde_json", "trace"]
+
+[[test]]
+name = "sorted_root_test"
+required-features = ["serde_json"]
 
 [[test]]
 name = "trace_pointers_test"

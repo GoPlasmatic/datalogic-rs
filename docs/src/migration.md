@@ -28,7 +28,7 @@ has every item with examples.
   innermost failing operator, custom operators included. Before 5.8 it
   was the root operator unless a deeper site set one, and traced runs
   always reported the root.
-- `format_date` with a format specifier chrono does not know (`"%Q"`) or a
+- `format_date` with an unknown format specifier (`"%Q"`) or a
   trailing `%` is an `InvalidArguments` error instead of a panic.
 
 **Data and comparison**

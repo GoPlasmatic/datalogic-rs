@@ -8,6 +8,25 @@ rewrites are mechanical and 1:1.
 If you are still on v4 and not ready to migrate, stay on the latest
 4.x release (`v5` does not support a side-by-side compatibility mode). For user-facing documentation see the [Documentation book](./docs/src/migration.md), for architecture details see [ARCHITECTURE.md](./ARCHITECTURE.md), and for full release notes see [CHANGELOG.md](./CHANGELOG.md).
 
+## 5.9 → 5.10: chrono types leave the Rust API
+
+Only Rust code that reaches into datetime values is affected. Rules, results
+and every other language binding stay the same.
+
+`datalogic_rs::datavalue` is now `datavalue-rs` 0.4, whose datetime values no
+longer wrap chrono types:
+
+| Before | After |
+|--------|-------|
+| `dt.dt.timestamp()` | `dt.unix_seconds()` |
+| `dt.dt.timestamp_subsec_nanos()` | `dt.subsec_nanos()` |
+| `DataDateTime { dt, original_offset }` | `DataDateTime::from_unix(secs, nanos, original_offset)` |
+| `dur.0.num_seconds()` | `dur.whole_seconds()` |
+| `DataDuration(chrono::Duration::seconds(n))` | `DataDuration::from_seconds(n)` |
+
+If you still use chrono, `chrono::DateTime::from_timestamp(dt.unix_seconds(),
+dt.subsec_nanos())` converts a value.
+
 ## 5.8 → 5.9: metered reports and Rust 1.98 MSRV
 
 Code written against 5.8 compiles against 5.9.0 unchanged.
@@ -158,7 +177,7 @@ you compare outputs, match on error fields, or record metered counts. The
 - `type` classifies strings with the datetime and duration parsers:
   `"password1"` is `"string"` (5.7 said `"duration"`), and an ISO
   datetime with an offset or none is `"datetime"`.
-- `format_date` with a specifier chrono does not know (`"%Q"`, or a
+- `format_date` with an unknown specifier (`"%Q"`, or a
   trailing `%`) raises `InvalidArguments("Invalid date format")` instead
   of panicking.
 - Tensor constructors (`zeros`, `full`, `scatter`, `rle_expand`,

@@ -25,7 +25,21 @@ under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.
 - **Dependency updates.** Every lockfile is refreshed. Python binding:
   pyo3 and pythonize 0.30. JVM: jackson-databind 2.23.1. UI: `@xyflow/react`
   12.12.1 (its bundled base styles are regenerated). The minimum versions of
-  serde, serde_json, chrono and smallvec in the core crate are raised.
+  serde, serde_json and smallvec in the core crate are raised.
+- **`chrono` and `chrono-tz` are gone (#96).** Datetime values, formats and
+  arithmetic now live in `datavalue-rs` 0.4, which has no date dependency;
+  time zones and the clock come from `jiff` with its bundled IANA table.
+  Operators, error messages and `%` specifiers behave as before, except:
+  - Zone rules are IANA 2026f instead of 2025b, so zones whose rules have
+    changed since (`America/Vancouver`, for example) give new offsets.
+  - Daylight saving time now continues after 2099. The old table ended
+    there and kept one offset from then on.
+  - The `CHRONO_TZ_TIMEZONE_FILTER` build variable no longer has an effect.
+    The new table is smaller than the old one and is always complete.
+
+  **Rust API:** `DataDateTime` no longer has a public `dt`, nor
+  `DataDuration` a public `0`, which exposed chrono types. See
+  [MIGRATION.md](MIGRATION.md#59--510-chrono-types-leave-the-rust-api).
 
 ### Security
 
@@ -33,6 +47,8 @@ under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.
   GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89 for `net8.0` consumers.
 - **serde_json 1.0.157 or later is now required**, fixing RUSTSEC-2026-0649
   and the other serde_json advisories open against 1.0.154.
+- **Unmaintained dependencies removed (#96):** `chrono`
+  (RUSTSEC-2026-0543) and `chrono-tz` (RUSTSEC-2026-0555).
 
 ## [5.9.0] - 2026-10-22
 

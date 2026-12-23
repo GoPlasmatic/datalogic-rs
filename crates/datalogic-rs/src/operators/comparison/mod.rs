@@ -76,7 +76,7 @@ pub(crate) fn could_be_datetime_or_duration(s: &str) -> bool {
 ///
 /// Returns `None` for anything else: date-only, space or lowercase-`t`
 /// separator, lowercase `z`, week/ordinal dates, colon-less offsets, more
-/// than 9 fractional digits (chrono truncates past nanoseconds, so byte
+/// than 9 fractional digits (the parser truncates past nanoseconds, so byte
 /// order would diverge from instant order), or trailing garbage.
 #[cfg(feature = "datetime")]
 #[inline]
@@ -151,7 +151,7 @@ fn iso_datetime_shape(s: &str) -> Option<u8> {
 ///    order equals (year, month, day, hour, minute, second, fraction)
 ///    tuple order. Every field is fixed-width, zero-padded, at the same
 ///    byte position in both strings, ordered most-significant first, so
-///    tuple order is exactly byte order. chrono's leap-second folding
+///    tuple order is exactly byte order. The leap-second folding
 ///    (`:60` → second 59 + ≥1e9 ns) keeps the field→instant map strictly
 ///    monotonic and injective, and ≤ 9 fractional digits parse without
 ///    truncation, so byte equality is also instant equality.
@@ -741,7 +741,7 @@ mod iso_fastpath_tests {
         assert!(eq("2024-01-15T10:30:00Z", "2024-01-15T10:30:00.0Z"));
         // Naive vs Z: byte-unequal, temporally equal (naive is assumed UTC).
         assert!(eq("2024-01-15T10:30:00", "2024-01-15T10:30:00Z"));
-        // Lowercase designators parse via chrono: byte order says Greater,
+        // Lowercase designators parse too: byte order says Greater,
         // instants say Less.
         assert!(lt("2024-01-15t10:00:00z", "2024-01-15T11:00:00Z"));
         // Date-only never parses as a datetime; both paths are lexicographic.
@@ -778,7 +778,7 @@ mod iso_fastpath_tests {
 
     /// Random datetime-ish string. Field values intentionally overshoot the
     /// valid calendar ranges (month 0/13+, second 60/61, hour 24) so the
-    /// corpus covers parse failures and chrono's leap-second folding.
+    /// corpus covers parse failures and leap-second folding.
     fn gen_datetime(rng: &mut Rng, sep: char, frac_len: usize, suffix: &str) -> String {
         let year = 1900 + rng.below(200);
         let month = rng.below(15);

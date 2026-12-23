@@ -86,7 +86,7 @@ pub(crate) fn throw_literal(args: Box<[CompiledNode]>, hook: HookArgs<'_>) -> Ho
 }
 
 /// `format_date` / `parse_date` with a *literal* timezone argument:
-/// validate the zone name against chrono-tz's compiled-in table at compile
+/// validate the zone name against the compiled-in table at compile
 /// time, so a typo'd zone fails when the rule is built instead of on first
 /// evaluation. Dynamic zone expressions still validate at evaluation.
 /// The marker raises at dispatch carrying the op name, keeping the
@@ -100,7 +100,7 @@ pub(crate) fn timezone_literal(args: Box<[CompiledNode]>, hook: HookArgs<'_>) ->
     else {
         return Hooked::Generic(args);
     };
-    if s.parse::<chrono_tz::Tz>().is_ok() {
+    if crate::operators::datetime::zone::Zone::get(s).is_some() {
         return Hooked::Generic(args);
     }
     Hooked::Node(super::walker::invalid_args_marker(

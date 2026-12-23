@@ -67,7 +67,7 @@ fn test_map_with_context() {
 #[cfg(feature = "datetime")]
 #[test]
 fn test_now_operator() {
-    use chrono::DateTime;
+    use datalogic_rs::datavalue::DataDateTime;
     let engine = Engine::new();
 
     let logic = json!({"now": []});
@@ -78,11 +78,13 @@ fn test_now_operator() {
     assert!(result.is_string(), "Now operator should return a string");
 
     if let serde_json::Value::String(datetime_str) = &result {
-        let parsed = DateTime::parse_from_rfc3339(datetime_str);
-        assert!(
-            parsed.is_ok(),
-            "Now operator should return valid ISO datetime format"
-        );
+        let parsed = DataDateTime::parse(datetime_str).expect("valid ISO datetime format");
+        assert_eq!(parsed.original_offset, Some(0));
+        let clock = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        assert!((clock - parsed.unix_seconds()).abs() <= 60);
     }
 
     std::thread::sleep(std::time::Duration::from_millis(10));

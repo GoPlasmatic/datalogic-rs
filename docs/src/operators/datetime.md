@@ -2,7 +2,7 @@
 
 Operations for working with dates, times, and durations.
 
-> **Feature flag (Rust crate).** All datetime operators require the `datetime` feature (which pulls in `chrono` and `chrono-tz`). Every language binding enables it. See the [feature table](overview.md#which-operators-need-which-cargo-feature).
+> **Feature flag (Rust crate).** All datetime operators require the `datetime` feature (which pulls in `jiff`). Every language binding enables it. See the [feature table](overview.md#which-operators-need-which-cargo-feature).
 
 **Argument counts:** `datetime` and `timestamp` take one argument, `parse_date` and `format_date` two or three, `date_diff` three, and `now` none. A call with too few arguments raises `InvalidArguments` naming what is missing (for example `"date_diff requires two dates and a unit"`). The operators ignore arguments past the last one they read.
 
@@ -276,7 +276,25 @@ Parse a date string with a custom format into a datetime value.
 | `EEEE` | full weekday name | Monday |
 | `EEE` | abbreviated weekday name | Mon |
 
-Raw [chrono `%` specifiers](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) also pass through unchanged.
+Raw `%` specifiers also pass through unchanged:
+
+| Specifiers | Meaning |
+|------------|---------|
+| `%Y` `%C` `%y` `%q` | year, century, two-digit year, quarter |
+| `%m` `%b` `%h` `%B` | month: number, abbreviated name (twice), full name |
+| `%d` `%e` `%j` | day of month (zero- or space-padded), day of year |
+| `%a` `%A` `%w` `%u` | weekday: abbreviated, full, number from Sunday = 0, number from Monday = 1 |
+| `%U` `%W` | week of the year, counted from the first Sunday or Monday |
+| `%G` `%g` `%V` | ISO 8601 year (4 and 2 digits) and week |
+| `%H` `%k` `%I` `%l` `%p` `%P` | hour: 24h and 12h, zero- or space-padded; `AM` / `am` |
+| `%M` `%S` `%s` | minute, second, Unix seconds |
+| `%f` `%3f` `%6f` `%9f` | fraction of a second in digits (`%f` is nanoseconds) |
+| `%.f` `%.3f` `%.6f` `%.9f` | the same with a leading dot; `%.f` is as short as possible |
+| `%Z` `%z` `%:z` `%::z` `%:::z` | zone abbreviation; offset as `+0530`, `+05:30`, `+05:30:00`, `+05` |
+| `%F` `%D` `%x` `%v` `%R` `%T` `%X` `%r` `%c` `%+` | combinations, such as `%F` = `%Y-%m-%d` and `%T` = `%H:%M:%S`; `%+` is RFC 3339 |
+| `%t` `%n` `%%` | tab, newline, percent sign |
+
+`%-d` drops the padding of a number, `%_d` pads it with spaces and `%0d` with zeros.
 
 **Examples:**
 
@@ -304,7 +322,7 @@ Raw [chrono `%` specifiers](https://docs.rs/chrono/latest/chrono/format/strftime
 ```
 
 **Timezone notes:**
-- Zone offsets, DST included, come from the IANA table compiled into the crate (`chrono-tz`); the engine reads no tzdata files at runtime.
+- Zone offsets, DST included, come from the IANA table compiled into the crate (`jiff`); the engine reads no tzdata files at runtime.
 - An ambiguous local time (clocks rolled back, the wall-clock occurs twice) resolves to the **earlier** instant; a nonexistent one (spring-forward gap) raises `Nonexistent local time for timezone`.
 - An unknown zone name written as a literal in the rule does not stop `Engine::compile`: the call raises `Invalid Arguments` (naming the operator, not the zone) when the rule is evaluated, and `Engine::check` / `Engine::compile_checked` report the zone before the rule runs. A zone computed at evaluation time, from data or from another operator such as `cat`, fails with `Unknown timezone: <name>`.
 
@@ -330,12 +348,12 @@ Format a datetime as a string with a custom format.
 - `format` - Format string using simplified tokens (same as parse_date)
 - `timezone` - Optional IANA zone name (e.g. `"Asia/Kolkata"`). When present, `format_date` renders the instant as wall-clock time in that zone (DST-correct via the IANA table) instead of UTC.
 
-**Returns:** Formatted date string. A first argument that is not a datetime raises `Failed to format date`. A raw `%` specifier that chrono does not know (`"%Q"`) or a trailing lone `%` raises `Invalid date format`, whether the format is written in the rule or read from data.
+**Returns:** Formatted date string. A first argument that is not a datetime raises `Failed to format date`. An unknown `%` specifier (`"%Q"`) or a trailing lone `%` raises `Invalid date format`, whether the format is written in the rule or read from data.
 
 **Special Format:**
 - `z` - Returns the timezone offset (e.g., "+0500"). Without a zone argument this is the *source* offset the datetime was parsed with; with a zone argument it is the target zone's offset at that instant.
 - `z` is honoured only when it is the entire format string. Inside a longer format it is emitted literally: `"yyyy-MM-dd HH:mm z"` on `2024-01-01T10:00:00+05:30` gives `"2024-01-01 04:30 z"`.
-- Without a zone argument every other token renders the UTC instant, so `"HH:mm"` on that same value gives `"04:30"` and the raw chrono `%z` gives `+0000`; the source offset is reachable only through the bare `"z"` format. To get wall-clock time plus offset in one string, pass the zone argument and use `%z` or `%Z`: `"HH:mm %z"` with `"Asia/Kolkata"` gives `"10:00 +0530"`, and `"HH:mm %Z"` gives `"10:00 IST"`.
+- Without a zone argument every other token renders the UTC instant, so `"HH:mm"` on that same value gives `"04:30"` and the raw `%z` gives `+0000`; the source offset is reachable only through the bare `"z"` format. To get wall-clock time plus offset in one string, pass the zone argument and use `%z` or `%Z`: `"HH:mm %z"` with `"Asia/Kolkata"` gives `"10:00 +0530"`, and `"HH:mm %Z"` gives `"10:00 IST"`.
 
 **Examples:**
 
@@ -377,7 +395,7 @@ Format a datetime as a string with a custom format.
 // Data: { "date": "2024-12-25T00:00:00Z" }
 // Result: "25/12/2024"
 
-// An unknown chrono specifier is an error (catchable with try)
+// An unknown specifier is an error (catchable with try)
 { "format_date": [{ "datetime": "2024-01-01T00:00:00Z" }, "%Q"] }
 // Result: error (Invalid date format)
 ```

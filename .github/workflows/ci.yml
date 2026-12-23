@@ -188,7 +188,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every opt-in feature except `wasm-clock`, which is a weak-dep
-        # modifier (`chrono?/wasmbind`) — inert without `datetime` and on
+        # modifier (`jiff?/js`) — inert without `datetime` and on
         # non-wasm targets. The `wasm-build` job already guards it.
         feature:
           - serde_json
@@ -487,7 +487,7 @@ jobs:
         run: cd bindings/wasm && wasm-pack test --node
 
       - name: Guard non-JS wasm32 consumers (issue 47)
-        # `chrono/wasmbind` must stay opt-in (the `wasm-clock` feature): it
+        # `jiff/js` must stay opt-in (the `wasm-clock` feature): it
         # links `__wbindgen_placeholder__` imports only a JS host satisfies,
         # so a default wasm32 build of the core crate must never pull
         # wasm-bindgen/js-sys. Regressing this breaks non-JS wasm runtimes

@@ -20,11 +20,11 @@
 //!
 //! # Format String Conversion
 //!
-//! Format strings use a simplified syntax that is converted to chrono format
-//! internally (longest token wins; raw `%X` chrono specifiers pass through):
+//! Format strings use a simplified syntax that is converted to `strftime`
+//! specifiers internally (longest token wins; raw `%X` specifiers pass through):
 //!
-//! | Input | Chrono | Description |
-//! |-------|--------|-------------|
+//! | Input | Specifier | Description |
+//! |-------|-----------|-------------|
 //! | `yyyy` | `%Y` | 4-digit year |
 //! | `MMMM` | `%B` | full month name |
 //! | `MMM` | `%b` | abbreviated month name |
@@ -39,7 +39,7 @@
 //! # Timezones
 //!
 //! `format_date` and `parse_date` accept an optional trailing IANA zone name
-//! (chrono-tz's compiled-in table — no tzdata I/O). `format_date` renders the
+//! (a compiled-in table, no tzdata I/O; see [`zone`]). `format_date` renders the
 //! instant as wall-clock time in that zone; `parse_date` reads a naive input
 //! as wall-clock time *in* that zone and resolves it to the UTC instant.
 //! DST policy for `parse_date`: an ambiguous local time (clocks rolled back)
@@ -66,8 +66,9 @@
 //! ```
 
 pub(crate) mod arith;
+pub(crate) mod zone;
 
-use chrono::Utc;
+use zone::Zone;
 
 use crate::operators::eager::Cx;
 use crate::{CompiledNode, Error, Result};
@@ -177,15 +178,15 @@ pub(crate) fn timestamp<'a>(
     Err(Error::invalid_arguments("Invalid duration format"))
 }
 
-/// Convert a JSONLogic format spec ("yyyy-MM-dd HH:mm:ss") to a chrono format.
+/// Convert a JSONLogic format spec ("yyyy-MM-dd HH:mm:ss") to a `strftime` format.
 ///
 /// Single left-to-right pass, longest token first, so `MMMM`/`MMM`/`MM`
 /// disambiguate by length and a replacement can never be re-matched by a
 /// later token (the old sequential `String::replace` corrupted `"MMM"` into
-/// `"%mM"`). A literal `%` starts a raw chrono specifier: it and the
+/// `"%mM"`). A literal `%` starts a raw specifier: it and the
 /// following character pass through verbatim, keeping the documented
 /// "raw `%X` works too" behavior.
-fn jsonlogic_to_chrono_format<'a>(format: &str, arena: &'a Bump) -> &'a str {
+fn to_strftime<'a>(format: &str, arena: &'a Bump) -> &'a str {
     const TOKENS: &[(&str, &str)] = &[
         ("yyyy", "%Y"),
         ("MMMM", "%B"),
@@ -226,34 +227,33 @@ fn jsonlogic_to_chrono_format<'a>(format: &str, arena: &'a Bump) -> &'a str {
     out.into_bump_str()
 }
 
-/// Render `dt` with the JSONLogic format `fmt`, straight into the arena.
-/// Writes through `fmt::Write` rather than `to_string()`: chrono reports a
-/// specifier it does not know (a raw `%Q`, a trailing `%`) as a
-/// `fmt::Error`, which `to_string()` turns into a panic.
-fn render_chrono<'a, Tz: chrono::TimeZone>(
-    dt: &chrono::DateTime<Tz>,
+/// Render `dt` with the JSONLogic format `fmt`, straight into the arena, as
+/// the wall clock of `zone`, or in UTC.
+fn render<'a>(
+    dt: &DataDateTime,
     fmt: &str,
+    zone: Option<&Zone>,
     arena: &'a Bump,
-) -> Result<&'a str>
-where
-    Tz::Offset: std::fmt::Display,
-{
-    use std::fmt::Write;
-    let chrono_format = jsonlogic_to_chrono_format(fmt, arena);
+) -> Result<&'a str> {
+    let pattern = to_strftime(fmt, arena);
     let mut out = bumpalo::collections::String::new_in(arena);
-    write!(out, "{}", dt.format(chrono_format))
-        .map_err(|_| Error::invalid_arguments("Invalid date format"))?;
+    match zone {
+        Some(zone) => zone.at(dt.unix_seconds(), |offset, name| {
+            dt.write_format(&mut out, pattern, offset, name)
+        }),
+        None => dt.write_format(&mut out, pattern, 0, "UTC"),
+    }
+    .map_err(|_| Error::invalid_arguments("Invalid date format"))?;
     Ok(out.into_bump_str())
 }
 
-/// Resolve the optional trailing timezone argument to a chrono-tz zone.
+/// Resolve the optional trailing timezone argument.
 #[inline]
-fn resolve_tz(av: &DataValue<'_>) -> Result<chrono_tz::Tz> {
+fn resolve_tz(av: &DataValue<'_>) -> Result<Zone> {
     let s = av
         .as_str()
         .ok_or_else(|| Error::invalid_arguments("Timezone must be a string"))?;
-    s.parse::<chrono_tz::Tz>()
-        .map_err(|_| Error::invalid_arguments(format!("Unknown timezone: {s}")))
+    Zone::get(s).ok_or_else(|| Error::invalid_arguments(format!("Unknown timezone: {s}")))
 }
 
 /// Render an offset in seconds as the colonless `"+0530"` form that
@@ -285,12 +285,12 @@ pub(crate) fn parse_date<'a>(
     tz: Option<&'a CompiledNode>,
 ) -> Result<&'a DataValue<'a>> {
     if let (Some(date), Some(fmt)) = (date_av.as_str(), fmt_av.as_str()) {
-        let chrono_format = jsonlogic_to_chrono_format(fmt, cx.arena);
+        let pattern = to_strftime(fmt, cx.arena);
         if let Some(tz) = tz {
-            let tz = resolve_tz(cx.eval(tz)?)?;
-            return parse_date_in_zone(date, chrono_format, tz, cx.arena);
+            let zone = resolve_tz(cx.eval(tz)?)?;
+            return parse_date_in_zone(date, pattern, zone, cx.arena);
         }
-        if let Some(dt) = DataDateTime::parse_with_format(date, chrono_format) {
+        if let Some(dt) = DataDateTime::parse_with_format(date, pattern) {
             // `Display` is the ISO form, rendered without a heap string.
             return Ok(arith::write_into_arena(cx.arena, dt));
         }
@@ -307,38 +307,17 @@ pub(crate) fn parse_date<'a>(
 /// shift.
 fn parse_date_in_zone<'a>(
     date: &str,
-    chrono_format: &str,
-    tz: chrono_tz::Tz,
+    pattern: &str,
+    zone: Zone,
     arena: &'a Bump,
 ) -> Result<&'a DataValue<'a>> {
-    use chrono::offset::LocalResult;
-    use chrono::{NaiveDate, NaiveDateTime, Offset, TimeZone};
-
-    // Mirror `DataDateTime::parse_with_format`: full datetime first, then
-    // date-only read as midnight.
-    let naive = NaiveDateTime::parse_from_str(date, chrono_format)
-        .ok()
-        .or_else(|| {
-            NaiveDate::parse_from_str(date, chrono_format)
-                .ok()
-                .and_then(|d| d.and_hms_opt(0, 0, 0))
-        })
+    let wall = DataDateTime::parse_with_format(date, pattern)
         .ok_or_else(|| Error::invalid_arguments("Failed to parse date"))?;
-
-    let zoned = match tz.from_local_datetime(&naive) {
-        LocalResult::Single(dt) => dt,
-        LocalResult::Ambiguous(earliest, _) => earliest,
-        LocalResult::None => {
-            return Err(Error::invalid_arguments(
-                "Nonexistent local time for timezone",
-            ));
-        }
-    };
-    let data_dt = DataDateTime {
-        dt: zoned.with_timezone(&Utc),
-        original_offset: Some(zoned.offset().fix().local_minus_utc()),
-    };
-    Ok(arith::write_into_arena(arena, data_dt))
+    let dt = zone
+        .offset_of_wall(wall.unix_seconds())
+        .and_then(|offset| wall.assume_offset(offset))
+        .ok_or_else(|| Error::invalid_arguments("Nonexistent local time for timezone"))?;
+    Ok(arith::write_into_arena(arena, dt))
 }
 
 /// Native arena-mode `format_date`. The optional zone is evaluated only
@@ -359,18 +338,16 @@ pub(crate) fn format_date<'a>(
 
     if let Some(datetime) = dt {
         // Optional trailing IANA zone: render the instant as wall-clock
-        // time in that zone. This path bypasses `DataDateTime::format`
-        // entirely — its `"z"` branch reports the *source* offset, but
-        // with an explicit zone the offset reported must be the target
-        // zone's at that instant (DST-correct via chrono-tz's table).
+        // time in that zone. `"z"` then reports the zone's offset at that
+        // instant, not the source offset.
         if let Some(tz) = tz {
-            use chrono::Offset;
-            let tz = resolve_tz(cx.eval(tz)?)?;
-            let zoned = datetime.dt.with_timezone(&tz);
+            let zone = resolve_tz(cx.eval(tz)?)?;
             let formatted: &'a str = if fmt == "z" {
-                offset_to_z_str(zoned.offset().fix().local_minus_utc(), cx.arena)
+                zone.at(datetime.unix_seconds(), |offset, _| {
+                    offset_to_z_str(offset, cx.arena)
+                })
             } else {
-                render_chrono(&zoned, fmt, cx.arena)?
+                render(&datetime, fmt, Some(&zone), cx.arena)?
             };
             return Ok(cx.alloc(DataValue::String(formatted)));
         }
@@ -378,7 +355,7 @@ pub(crate) fn format_date<'a>(
         let formatted: &'a str = if fmt == "z" {
             offset_to_z_str(datetime.original_offset.unwrap_or(0), cx.arena)
         } else {
-            render_chrono(&datetime.dt, fmt, cx.arena)?
+            render(&datetime, fmt, None, cx.arena)?
         };
         return Ok(cx.alloc(DataValue::String(formatted)));
     }
@@ -421,11 +398,10 @@ pub(crate) fn date_diff<'a>(
 /// Native arena-mode `now`. Allocates the ISO string in the arena.
 #[inline]
 pub(crate) fn now<'a>(cx: &mut Cx<'_, 'a>) -> Result<&'a str> {
-    let now = Utc::now();
-    let data_dt = DataDateTime {
-        dt: now,
-        original_offset: Some(0),
-    };
+    let now = jiff::Timestamp::now();
+    // Output has whole seconds.
+    let data_dt = DataDateTime::from_unix(now.as_second(), 0, Some(0))
+        .expect("the clock's range is within DataDateTime's");
     Ok(arith::write_str_into_arena(cx.arena, data_dt))
 }
 
@@ -434,21 +410,18 @@ mod tests {
     #[test]
     fn format_tokens_translate_longest_first() {
         let arena = bumpalo::Bump::new();
-        let jsonlogic_to_chrono_format = |f: &str| super::jsonlogic_to_chrono_format(f, &arena);
-        assert_eq!(
-            jsonlogic_to_chrono_format("yyyy-MM-dd HH:mm:ss"),
-            "%Y-%m-%d %H:%M:%S"
-        );
+        let to_strftime = |f: &str| super::to_strftime(f, &arena);
+        assert_eq!(to_strftime("yyyy-MM-dd HH:mm:ss"), "%Y-%m-%d %H:%M:%S");
         // The month-name family disambiguates by length — the old
         // sequential replace corrupted "MMM" into "%mM".
-        assert_eq!(jsonlogic_to_chrono_format("dd MMM yyyy"), "%d %b %Y");
-        assert_eq!(jsonlogic_to_chrono_format("MMMM"), "%B");
-        assert_eq!(jsonlogic_to_chrono_format("EEEE, dd MMMM"), "%A, %d %B");
-        assert_eq!(jsonlogic_to_chrono_format("EEE"), "%a");
-        // Raw chrono specifiers pass through untouched.
-        assert_eq!(jsonlogic_to_chrono_format("%Y-%m-%d"), "%Y-%m-%d");
-        assert_eq!(jsonlogic_to_chrono_format("%Z"), "%Z");
+        assert_eq!(to_strftime("dd MMM yyyy"), "%d %b %Y");
+        assert_eq!(to_strftime("MMMM"), "%B");
+        assert_eq!(to_strftime("EEEE, dd MMMM"), "%A, %d %B");
+        assert_eq!(to_strftime("EEE"), "%a");
+        // Raw specifiers pass through untouched.
+        assert_eq!(to_strftime("%Y-%m-%d"), "%Y-%m-%d");
+        assert_eq!(to_strftime("%Z"), "%Z");
         // Literal text between tokens survives.
-        assert_eq!(jsonlogic_to_chrono_format("at HH:mm"), "at %H:%M");
+        assert_eq!(to_strftime("at HH:mm"), "at %H:%M");
     }
 }

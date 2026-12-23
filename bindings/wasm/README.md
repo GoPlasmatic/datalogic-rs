@@ -766,8 +766,7 @@ WASM-specific notes:
   uncompressed and 1,002,235 bytes (about 1.0 MB) gzipped in the 5.8.0
   release build. It compiles in the IANA timezone database behind the
   `datetime` feature's timezone arguments; see
-  [Building from source](#building-from-source) for the
-  `CHRONO_TZ_TIMEZONE_FILTER` knob that shrinks it and the measured
+  [Building from source](#building-from-source) for the measured
   per-profile sizes
 - Measured as `dlrs:wasm:compiled` in the benchmark report
 - If your data already lives as JS objects and your rules are small, a
@@ -788,18 +787,6 @@ cargo install wasm-pack
 cd bindings/wasm
 ./build.sh   # produces pkg/{web,bundler,nodejs}
 ```
-
-The `datetime` feature compiles in the full IANA timezone database
-(`chrono-tz`), which accounts for roughly 1 MB of the module. If your
-rules only ever name a handful of zones, set `chrono-tz`'s build-time
-filter (a regular expression matched against zone names) before
-building to keep only those:
-
-```bash
-CHRONO_TZ_TIMEZONE_FILTER='(UTC|Europe/.*|America/New_York)' ./build.sh
-```
-
-The published package is built without a filter so every zone resolves.
 
 ### Build profiles
 

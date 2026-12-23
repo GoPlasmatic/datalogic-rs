@@ -71,7 +71,7 @@ the 33 JSONLogic core operators and no optional dependencies:
 |---------|---------|-------------|
 | `serde_json` | off | `&serde_json::Value` interop (as `EvalInput` / `IntoLogic`) and the typed `eval_into::<T>` paths on `Engine`, `Session`, and the module-level helpers. Pulls in `serde_json` as a runtime dependency. |
 | `templating` | off | Templating mode: engine-wide with `Engine::builder().with_templating(true).build()`, or for one rule with `Engine::compile_template`. |
-| `datetime` | off | `datetime`, `timestamp`, `parse_date`, `format_date`, `date_diff`, `now` operators, including the optional trailing IANA-zone argument on `format_date` / `parse_date` (pulls in `chrono` and `chrono-tz`). |
+| `datetime` | off | `datetime`, `timestamp`, `parse_date`, `format_date`, `date_diff`, `now` operators, including the optional trailing IANA-zone argument on `format_date` / `parse_date` (pulls in `jiff`). |
 | `trace` | off | Per-evaluation execution tracing (`engine.trace()…`). Transitively enables `serde_json`. |
 | `ext-string` | off | Extended string operators (`length`, `starts_with`, `ends_with`, `upper`, `lower`, `trim`, `split`). |
 | `ext-array` | off | Extended array operators (`sort`, `slice`, `group_by`, `distinct`). |
@@ -80,7 +80,7 @@ the 33 JSONLogic core operators and no optional dependencies:
 | `error-handling` | off | `try` / `throw` operators. |
 | `ext-math` | off | Extended math operators (`abs`, `ceil`, `floor`). |
 | `flagd` | off | [OpenFeature flagd-compatible](https://flagd.dev/reference/custom-operations/) `fractional` (murmurhash3 percentage bucketing) and `sem_ver` (semantic-version comparison) operators. |
-| `wasm-clock` | off | JS-host clock for the `now` operator on `wasm32-unknown-unknown` (browsers, Node, Deno, Workers); combine with `datetime`. It forwards to `chrono/wasmbind`, whose JS imports fail to instantiate in non-JS wasm runtimes such as wasmtime, wazero and Chicory, so leave it off there (on WASI the OS clock works without it). |
+| `wasm-clock` | off | JS-host clock for the `now` operator on `wasm32-unknown-unknown` (browsers, Node, Deno, Workers); combine with `datetime`. It forwards to `jiff/js`, whose JS imports fail to instantiate in non-JS wasm runtimes such as wasmtime, wazero and Chicory, so leave it off there (on WASI the OS clock works without it). |
 | `tensor` | off | The `Tensor` value (dtype, shape and a row-major byte buffer) and 20 marshalling-only operators over it, for turning JSON into a model's inputs and its outputs back into JSON. Constructors refuse more than 2^28 elements. No new dependency. |
 | `tensor-half` | off | Lifts the `f16` / `bf16` restriction on the element-wise tensor operators. Implies `tensor`; pulls in `half`. |
 | `budget` | off | A per-evaluation operation counter with a hard abort and usage reports (`EvaluationConfig::ops_budget`, `Engine::evaluate_metered` / `Engine::evaluate_metered_report`, `Session::eval_metered` / `Session::eval_metered_report`, `ErrorKind::BudgetExceeded`). See [Operation Budget](../advanced/operation-budget.md). |

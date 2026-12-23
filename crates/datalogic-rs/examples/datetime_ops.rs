@@ -1,6 +1,6 @@
 //! DateTime operators — parse, format, compare, and do arithmetic on dates.
 //!
-//! The `datetime` feature pulls in `chrono` and adds first-class
+//! The `datetime` feature adds first-class
 //! datetime / duration values. Comparisons and `+` / `-` / `date_diff`
 //! all work on them natively.
 //!

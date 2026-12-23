@@ -82,7 +82,7 @@ fn test_invalid_data() {
 
 // =============== Datetime clock tests ===============
 
-// `now` must read the clock through `js_sys::Date` (chrono's `wasmbind`
+// `now` must read the clock through `js_sys::Date` (jiff's `js`
 // feature, target-gated in the core crate): wasm32-unknown-unknown has no
 // `SystemTime`, so without it this call traps with "time not implemented
 // on this platform" instead of returning a value or a catchable error.

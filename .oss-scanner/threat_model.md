@@ -67,7 +67,7 @@ Out of scope:
   in `crates/datalogic-rs/tests/owned_input_test.rs` belongs to the tests.
 - `ui/`, the React debugger, a developer tool. XSS from a rule someone pastes into it is
   out of scope unless it escapes the sandbox.
-- Dependencies (`datavalue-rs`, `bumpalo`, `serde_json`, `chrono`, ...), unless this
+- Dependencies (`datavalue-rs`, `bumpalo`, `serde_json`, `jiff`, ...), unless this
   repository's code makes a flaw in one reachable from a rule.
 
 ## How to exercise it

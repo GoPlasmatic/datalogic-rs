@@ -116,9 +116,8 @@ fails with `VariableNotFound` naming the path. A read with a default
 ## Panics and the bindings
 
 The engine reports a bad rule or bad input as an `Error`. For example, a
-`format_date` pattern with a specifier chrono does not know (`"%Q"`) or a
-trailing `%` is `InvalidArguments("Invalid date format")`, not a panic
-inside chrono's formatter. If a panic does escape the engine, the Node
+`format_date` pattern with an unknown specifier (`"%Q"`) or a
+trailing `%` is `InvalidArguments("Invalid date format")`, not a panic. If a panic does escape the engine, the Node
 binding turns it into a thrown error (or a rejected promise) with `name` /
 `errorType` `"InternalError"` instead of aborting the process, and the C
 ABI that the Go, JVM, .NET and PHP bindings use catches it and returns
