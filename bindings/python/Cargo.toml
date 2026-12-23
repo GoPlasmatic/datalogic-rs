@@ -54,10 +54,10 @@ datalogic-rs = { path = "../../crates/datalogic-rs", version = "5.8", features =
 # `extension-module` is not listed here: maturin turns it on for the wheel
 # (`[tool.maturin] features` in pyproject.toml), and a `cargo test` binary
 # must link libpython, which that feature prevents.
-pyo3 = { version = "0.29", features = ["abi3-py310"] }
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
 # `pythonize` MUST track pyo3 in lockstep — wrong major pair fails to
 # compile silently. Bumping pyo3 above requires bumping this too.
-pythonize = "0.29"
+pythonize = "0.30"
 # Same version the core pins for `ParsedData`; used here for the
 # dict-input fast path's arena-owning cell (`data::PyBuiltData`).
 self_cell = "1.3.0"

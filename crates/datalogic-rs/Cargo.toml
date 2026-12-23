@@ -152,7 +152,7 @@ all-operators = [
 # feature we use.
 serde = { workspace = true }
 serde_json = { workspace = true, optional = true }
-chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"], optional = true }
+chrono = { version = "0.4.46", default-features = false, features = ["std", "clock"], optional = true }
 # IANA timezone table for the optional trailing zone argument on
 # `format_date` / `parse_date`. 0.10.x tracks chrono 0.4.x. Rides the
 # `datetime` feature (see the feature comment above).
@@ -168,7 +168,7 @@ ryu = "1"
 # Inline-capacity frame stack for `ContextStack`, so iterator operators
 # (map/filter/reduce/quantifiers) never touch the heap at typical nesting
 # depths. Floor 1.6.1 avoids RUSTSEC-2021-0003 under minimal-versions.
-smallvec = "1.16.3"
+smallvec = "1.16.7"
 # Used by the `flagd` feature's `sem_ver` operator. `default-features =
 # false` strips `serde` / `serde1` integration we don't need — the
 # operator only uses `Version::parse` + `PartialOrd`.
@@ -187,7 +187,7 @@ self_cell = "1.3.0"
 # Two test files use these: `thread_safety_test.rs` (`#[tokio::test]`,
 # `spawn`, `spawn_blocking`, `join_all`) and `shared_session_test.rs` (a
 # multi-thread runtime). Only the runtime and the test macro, not `full`.
-tokio = { version = "1.54", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1.55", features = ["rt-multi-thread", "macros"] }
 futures = { version = "0.3.34", default-features = false, features = ["alloc"] }
 serde_json = { workspace = true }
 # Property-based tests (`tests/property_test.rs`). Floor kept current for

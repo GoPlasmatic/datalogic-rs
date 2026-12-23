@@ -22,6 +22,17 @@ under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.
   included) benefit only if they serialize with sorted keys. Rust
   `serde_json::Value` input is sorted unless something in the build
   enables serde_json's `preserve_order` feature. Contributed by @aepfli.
+- **Dependency updates.** Every lockfile is refreshed. Python binding:
+  pyo3 and pythonize 0.30. JVM: jackson-databind 2.23.1. UI: `@xyflow/react`
+  12.12.1 (its bundled base styles are regenerated). The minimum versions of
+  serde, serde_json, chrono and smallvec in the core crate are raised.
+
+### Security
+
+- **.NET: System.Text.Json 10.0.13 → 10.0.16** (#92), fixing
+  GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89 for `net8.0` consumers.
+- **serde_json 1.0.157 or later is now required**, fixing RUSTSEC-2026-0649
+  and the other serde_json advisories open against 1.0.154.
 
 ## [5.9.0] - 2026-10-22
 

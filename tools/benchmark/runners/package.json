@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@goplasmatic/datalogic-wasm": "file:../../../bindings/wasm/pkg",
-    "json-logic-engine": "^5.0.7",
+    "json-logic-engine": "^5.0.10",
     "json-logic-js": "^2.0.5"
   },
   "engines": {
