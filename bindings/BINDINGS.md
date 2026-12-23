@@ -206,8 +206,8 @@ staticlib must match cgo's mingw ABI while the cdylib consumers
 |---|---|---|---|---|
 | Linux | amd64 | `ubuntu-latest` | `x86_64-unknown-linux-gnu` | same |
 | Linux | arm64 | `ubuntu-24.04-arm` | `aarch64-unknown-linux-gnu` | same |
-| macOS | amd64 | `macos-15` (cross from arm64 host) | `x86_64-apple-darwin` | same |
-| macOS | arm64 | `macos-15` (native) | `aarch64-apple-darwin` | same |
+| macOS | amd64 | `xcode-27` (cross from arm64 host) | `x86_64-apple-darwin` | same |
+| macOS | arm64 | `xcode-27` (native) | `aarch64-apple-darwin` | same |
 | Windows | amd64 | `windows-latest` | `x86_64-pc-windows-gnu` (mingw-w64) | `x86_64-pc-windows-msvc` |
 | Windows | arm64 | `windows-11-arm` | `aarch64-pc-windows-gnullvm` (llvm-mingw, installed in-job; no native mingw-w64 ARM64 port exists) | `aarch64-pc-windows-msvc` |
 

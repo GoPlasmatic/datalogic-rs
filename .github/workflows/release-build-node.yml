@@ -32,9 +32,9 @@ jobs:
           - { os: linux,   arch: arm64, libc: gnu,   runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu   }
           - { os: linux,   arch: x64,   libc: musl,  runner: ubuntu-latest,    target: x86_64-unknown-linux-musl   }
           # linux/arm64/musl is not a matrix row: apt musl-tools can't link a shared aarch64 .node, so it builds inside the napi-rs alpine image (prebuild-linux-arm64-musl job below).
-          # macos/x64 cross-compiles on the arm64 macos-15 runner (napi-rs's documented `napi build --target` pattern), avoiding Intel-native macos-13 and its 30-minute queues; the native-only smoke test skips, as on every cross-compiled cell.
-          - { os: macos,   arch: x64,   libc: "",    runner: macos-15,         target: x86_64-apple-darwin         }
-          - { os: macos,   arch: arm64, libc: "",    runner: macos-15,         target: aarch64-apple-darwin        }
+          # macos/x64 cross-compiles on the arm64 xcode-27 runner (napi-rs's documented `napi build --target` pattern), avoiding Intel-native macos-13 and its 30-minute queues; the native-only smoke test skips, as on every cross-compiled cell.
+          - { os: macos,   arch: x64,   libc: "",    runner: xcode-27,         target: x86_64-apple-darwin         }
+          - { os: macos,   arch: arm64, libc: "",    runner: xcode-27,         target: aarch64-apple-darwin        }
           - { os: windows, arch: x64,   libc: msvc,  runner: windows-latest,   target: x86_64-pc-windows-msvc      }
           - { os: windows, arch: arm64, libc: msvc,  runner: windows-11-arm,   target: aarch64-pc-windows-msvc     }
     steps:
@@ -110,7 +110,7 @@ jobs:
       - name: Run node:test (native only)
         if: |
           (matrix.target.os == 'linux' && matrix.target.libc == 'gnu') ||
-          (matrix.target.os == 'macos' && matrix.target.runner == 'macos-15' && matrix.target.arch == 'arm64') ||
+          (matrix.target.os == 'macos' && matrix.target.runner == 'xcode-27' && matrix.target.arch == 'arm64') ||
           (matrix.target.os == 'windows' && matrix.target.runner == 'windows-latest' && matrix.target.arch == 'x64') ||
           (matrix.target.os == 'windows' && matrix.target.runner == 'windows-11-arm' && matrix.target.arch == 'arm64')
         working-directory: bindings/node

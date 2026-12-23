@@ -30,9 +30,9 @@ jobs:
           - { os: linux,   arch: aarch64, libc: manylinux, runner: ubuntu-latest,  target: aarch64-unknown-linux-gnu,   manylinux: "2014" }
           - { os: linux,   arch: x86_64,  libc: musllinux, runner: ubuntu-latest,  target: x86_64-unknown-linux-musl,   manylinux: "musllinux_1_2" }
           - { os: linux,   arch: aarch64, libc: musllinux, runner: ubuntu-latest,  target: aarch64-unknown-linux-musl,  manylinux: "musllinux_1_2" }
-          # x86_64 macOS cross-compiles on the arm64 macos-15 runner (maturin-action runs `rustup target add` itself; abi3 needs no target interpreter), avoiding Intel-native macos-13 and its 30-minute queues.
-          - { os: macos,   arch: x86_64,  libc: "",         runner: macos-15,       target: x86_64-apple-darwin,         manylinux: "off" }
-          - { os: macos,   arch: arm64,   libc: "",         runner: macos-15,       target: aarch64-apple-darwin,        manylinux: "off" }
+          # x86_64 macOS cross-compiles on the arm64 xcode-27 runner (maturin-action runs `rustup target add` itself; abi3 needs no target interpreter), avoiding Intel-native macos-13 and its 30-minute queues.
+          - { os: macos,   arch: x86_64,  libc: "",         runner: xcode-27,       target: x86_64-apple-darwin,         manylinux: "off" }
+          - { os: macos,   arch: arm64,   libc: "",         runner: xcode-27,       target: aarch64-apple-darwin,        manylinux: "off" }
           - { os: windows, arch: x86_64,  libc: "",         runner: windows-latest, target: x86_64-pc-windows-msvc,      manylinux: "off" }
           - { os: windows, arch: arm64,   libc: "",         runner: windows-11-arm, target: aarch64-pc-windows-msvc,     manylinux: "off" }
     steps:

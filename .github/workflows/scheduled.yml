@@ -40,8 +40,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15 is arm64; windows-latest is x64 (MSVC).
-        os: [macos-15, windows-latest]
+        # xcode-27 is macOS 27 on arm64; windows-latest is x64 (MSVC).
+        os: [xcode-27, windows-latest]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
