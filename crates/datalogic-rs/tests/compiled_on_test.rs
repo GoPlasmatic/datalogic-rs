@@ -79,3 +79,11 @@ fn the_top_level_compile_belongs_to_no_user_engine() {
     let logic = datalogic_rs::compile(RULE).unwrap();
     assert!(!logic.compiled_on(&Engine::new()));
 }
+
+/// A rule can be shared between threads and used inside `catch_unwind`.
+/// Losing any of these auto traits is a breaking change.
+#[test]
+fn a_rule_keeps_its_auto_traits() {
+    fn check<T: Send + Sync + Unpin + std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
+    check::<datalogic_rs::Logic>();
+}

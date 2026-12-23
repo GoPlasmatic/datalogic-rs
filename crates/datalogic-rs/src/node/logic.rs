@@ -109,21 +109,31 @@ pub(crate) struct Refold {
 type RefoldSlot = std::sync::OnceLock<(FoldSettings, Box<Logic>)>;
 
 /// The identity of the settings a rule was folded under.
-#[derive(Clone)]
 struct FoldSettings {
     /// `Engine::fold_fingerprint`.
     fingerprint: u64,
     /// The fingerprint identifies a custom truthiness closure by address.
     /// Holding the closure keeps a later one from being allocated at the
-    /// same address and passing for it.
-    _truthy: crate::TruthyEvaluator,
+    /// same address and passing for it. It is never called from here, so no
+    /// panic can leave it half-updated through a `Logic`; the assertion
+    /// keeps `Logic` `UnwindSafe` and `RefUnwindSafe`.
+    truthy: std::panic::AssertUnwindSafe<crate::TruthyEvaluator>,
+}
+
+impl Clone for FoldSettings {
+    fn clone(&self) -> Self {
+        Self {
+            fingerprint: self.fingerprint,
+            truthy: std::panic::AssertUnwindSafe(self.truthy.0.clone()),
+        }
+    }
 }
 
 impl FoldSettings {
     fn of(engine: &crate::Engine) -> Self {
         Self {
             fingerprint: engine.fold_fingerprint(),
-            _truthy: engine.config().truthy_evaluator.clone(),
+            truthy: std::panic::AssertUnwindSafe(engine.config().truthy_evaluator.clone()),
         }
     }
 }
