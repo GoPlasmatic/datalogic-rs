@@ -21,7 +21,7 @@ The prebuilt platform binaries ship as `optionalDependencies`, so npm pulls only
 
 Requires Node 18 or newer. There is no build step and no WASM initialization: import and call.
 
-If `require('@goplasmatic/datalogic-node')` or `import` fails with `MODULE_NOT_FOUND`, upgrade to 5.8.0 or newer (5.9.0 is current). Versions 5.1.1 through 5.7.1 were published without the umbrella package's `index.js` loader and `index.d.ts` typings, although the per-platform packages were complete.
+If `require('@goplasmatic/datalogic-node')` or `import` fails with `MODULE_NOT_FOUND`, upgrade to 5.8.0 or newer (5.10.0 is current). Versions 5.1.1 through 5.7.1 were published without the umbrella package's `index.js` loader and `index.d.ts` typings, although the per-platform packages were complete.
 
 ## Quick start
 

@@ -255,6 +255,7 @@ If a v4 surface isn't covered here, search this document or
 
 ## Contents
 
+- [5.9 → 5.10: chrono types leave the Rust API](#59--510-chrono-types-leave-the-rust-api)
 - [5.8 → 5.9: metered reports and Rust 1.98 MSRV](#58--59-metered-reports-and-rust-198-msrv)
 - [5.0.0 → 5.0.1: C ABI v2 (bindings-internal)](#500--501-c-abi-v2-bindings-internal)
 - [5.5.0 → 5.6.0: `val` scope levels](#550--560-val-scope-levels)

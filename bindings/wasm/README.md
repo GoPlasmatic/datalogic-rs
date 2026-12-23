@@ -762,8 +762,8 @@ WASM-specific notes:
   handle costs about one string-path evaluation, so it pays for itself
   from the second evaluation onward. For one-off payloads, stay on
   the string path.
-- **Self-contained module**: 5,197,441 bytes (about 5.2 MB)
-  uncompressed and 1,002,235 bytes (about 1.0 MB) gzipped in the 5.8.0
+- **Self-contained module**: 4,736,644 bytes (about 4.7 MB)
+  uncompressed and 982,459 bytes (about 1.0 MB) gzipped in the 5.10.0
   release build. It compiles in the IANA timezone database behind the
   `datetime` feature's timezone arguments; see
   [Building from source](#building-from-source) for the measured

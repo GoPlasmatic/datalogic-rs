@@ -12,8 +12,8 @@ against an earlier 5.x release compiles against the current one. See
 
 | Version         | Status                                                            |
 |-----------------|-------------------------------------------------------------------|
-| 5.9.x           | Current: receives security fixes                                  |
-| 5.0 to 5.8      | Upgrade to 5.9.x to get fixes                                     |
+| 5.10.x          | Current: receives security fixes                                  |
+| 5.0 to 5.9      | Upgrade to 5.10.x to get fixes                                    |
 | 4.x and earlier | End-of-life: migrate to 5.x ([MIGRATION.md](./MIGRATION.md))      |
 
 This policy applies to every package shipped from this repository:

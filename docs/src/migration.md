@@ -1,10 +1,24 @@
 # Migration Guide
 
-This page covers the updates in 5.9.0 and 5.8.0 and gives an overview of
+This page covers the updates in 5.10.0, 5.9.0 and 5.8.0 and gives an overview of
 the move from v4 to v5. The full v4 to v5 cookbook (every renamed call,
 cargo-feature swap, and error-handling update) and the notes for earlier
 5.x releases live in [`MIGRATION.md`](https://github.com/GoPlasmatic/datalogic-rs/blob/main/MIGRATION.md)
 at the repo root, which is authoritative.
+
+## Upgrading to 5.10
+
+Rules and every language binding other than Rust need no code changes.
+
+- **Rust:** `DataDateTime` and `DataDuration` no longer expose `chrono`
+  types. The repository's
+  [MIGRATION.md](https://github.com/GoPlasmatic/datalogic-rs/blob/main/MIGRATION.md#59--510-chrono-types-leave-the-rust-api)
+  lists the replacements.
+- **Time zones:** `format_date` and `parse_date` use IANA 2026f rules, so a
+  zone whose rules changed since 2025b gives new offsets. Daylight saving
+  time now continues after 2099.
+- **WASM from source:** `CHRONO_TZ_TIMEZONE_FILTER` has no effect. The new
+  time zone table is smaller and always complete.
 
 ## Upgrading to 5.9
 

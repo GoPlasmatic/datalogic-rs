@@ -27,7 +27,7 @@ The package requires:
 
 The package has no runtime dependencies beyond these. Do not install
 `@goplasmatic/datalogic-wasm` for the editor: the WASM engine, built from the
-same datalogic-rs release (5.9.0), ships inside the package's `dist` with the
+same datalogic-rs release (5.10.0), ships inside the package's `dist` with the
 `.wasm` binary inlined, so your bundler needs no WASM loader. `@dagrejs/dagre`,
 `lucide-react` and `uuid` are bundled as well.
 

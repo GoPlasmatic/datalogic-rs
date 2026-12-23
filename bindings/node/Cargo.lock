@@ -40,7 +40,7 @@ dependencies = [
 
 [[package]]
 name = "datalogic-bind"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "datalogic-rs",
  "serde",
@@ -49,7 +49,7 @@ dependencies = [
 
 [[package]]
 name = "datalogic-node"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "datalogic-bind",
  "datalogic-rs",
@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "datalogic-rs"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "bumpalo",
  "datavalue-rs",

@@ -10,7 +10,7 @@ Add the Composer dependency to your project:
 composer require goplasmatic/datalogic
 ```
 
-Composer records the constraint `^5.9`.
+Composer records the constraint `^5.10`.
 
 Enable PHP's FFI extension in your `php.ini` configuration. The binding supports two setups:
 

@@ -124,7 +124,7 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "datalogic-bind"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "datalogic-rs",
  "serde",
@@ -133,7 +133,7 @@ dependencies = [
 
 [[package]]
 name = "datalogic-c"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "cbindgen",
  "datalogic-bind",
@@ -144,7 +144,7 @@ dependencies = [
 
 [[package]]
 name = "datalogic-rs"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "bumpalo",
  "datavalue-rs",

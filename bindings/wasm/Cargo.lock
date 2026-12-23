@@ -48,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "datalogic-bind"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "datalogic-rs",
  "serde",
@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "datalogic-rs"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "bumpalo",
  "datavalue-rs",
@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "datalogic-wasm"
-version = "5.9.0"
+version = "5.10.0"
 dependencies = [
  "console_error_panic_hook",
  "datalogic-bind",

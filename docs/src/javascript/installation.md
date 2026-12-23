@@ -99,7 +99,7 @@ The declarations mark the deprecated exports (`evaluate`, `evaluateWithTrace`, `
 
 ## Bundle Size
 
-The WASM binary is a single self-contained module: about 5.2 MB uncompressed and about 1.0 MB gzipped in the 5.9.0 release build. It compiles in the IANA timezone database used by the `datetime` feature's `format_date` and `parse_date` timezone arguments.
+The WASM binary is a single self-contained module: about 4.7 MB uncompressed and about 1.0 MB gzipped in the 5.10.0 release build. It compiles in the IANA timezone database used by the `datetime` feature's `format_date` and `parse_date` timezone arguments.
 
 ## CDN Usage
 

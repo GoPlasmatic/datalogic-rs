@@ -10,6 +10,8 @@ under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.
 
 ## [Unreleased]
 
+## [5.10.0] - 2026-12-23
+
 ### Changed
 
 - **Faster missing-key reads on wide, sorted input (#93).** When the
