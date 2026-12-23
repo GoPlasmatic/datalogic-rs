@@ -55,5 +55,7 @@ jobs:
       # The same run ci.yml's check job gates on: every integration test
       # (they declare their features as required-features), the
       # conformance battery in all seven evaluation modes, and the doctests.
+      # `--no-fail-fast`: one failing test file must not hide the others
+      # until the next weekly run.
       - name: Test (all features)
-        run: cargo test --workspace --all-features --locked
+        run: cargo test --workspace --all-features --locked --no-fail-fast
