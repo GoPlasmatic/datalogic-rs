@@ -55,14 +55,14 @@ jobs:
           - { os: windows, arch: amd64, runner: windows-latest,   cargo_target: x86_64-pc-windows-gnu,     native: true  }
           - { os: windows, arch: arm64, runner: windows-11-arm,   cargo_target: aarch64-pc-windows-gnullvm, native: true  }
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           toolchain: ${{ env.RELEASE_RUST }}
           targets: ${{ matrix.target.cargo_target }}
 
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.25'
 
@@ -81,7 +81,7 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value "C:\llvm-mingw-20240619-ucrt-aarch64\bin"
 
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/

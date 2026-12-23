@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # Conformance counts, geomean and MSRV quotes against their sources
       # (count drift warns; the release runs it with --strict).
