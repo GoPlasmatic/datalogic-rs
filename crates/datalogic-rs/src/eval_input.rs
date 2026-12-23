@@ -31,7 +31,7 @@ use datavalue::OwnedDataValue;
 use crate::Result;
 use crate::arena::DataValue;
 
-/// Sealed-trait scaffolding — the [`Sealed`] super-bound lives in this
+/// Sealed-trait scaffolding — the [`sealed::Sealed`] super-bound lives in this
 /// private module so external crates cannot implement [`EvalInput`].
 /// The set of supported input shapes is a closed class defined entirely
 /// in this file.

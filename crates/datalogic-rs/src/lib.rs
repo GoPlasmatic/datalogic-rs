@@ -183,8 +183,8 @@ pub use config::{
 /// # Crossing the `serde_json` boundary
 ///
 /// Conversions to / from `serde_json::Value` are gated behind the
-/// `serde_json` feature (kept off by default so the crate has zero
-/// external dependencies in the minimal build). With `serde_json`
+/// `serde_json` feature (kept off by default so the minimal build
+/// does not depend on `serde_json`). With `serde_json`
 /// enabled, pass a `&serde_json::Value` into any `eval*` method via
 /// [`EvalInput`] / [`IntoLogic`] (a `T: Serialize` is converted first with
 /// `serde_json::to_value`; there is no blanket `&T: Serialize` impl), and

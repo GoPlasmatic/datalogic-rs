@@ -1,7 +1,7 @@
 //! Arena allocation infrastructure for zero-clone evaluation.
 //!
 //! The crate-root re-exports surface what users need: [`crate::DataValue`]
-//! and [`crate::operator::ContextStack`]. They appear in
+//! and [`crate::operator::EvalContext`]. They appear in
 //! [`crate::CustomOperator::evaluate`] signatures and let users implement
 //! custom operators that participate in arena dispatch without
 //! materializing `serde_json::Value`. For the `DataValue → JSON String`

@@ -7,8 +7,12 @@ language binding. Releases are cut from `main` under a single `vX.Y.Z` tag (see
 [CHANGELOG.md](./CHANGELOG.md)). Security fixes ship in the next release from
 `main` (either a patch on the current minor or the next minor release) and are
 not backported to earlier 5.x minors. Because 5.x follows SemVer, code written
-against an earlier 5.x release compiles against the current one. See
-[MIGRATION.md](./MIGRATION.md) for behavior changes between minor versions.
+against an earlier 5.x release compiles against the current one, with one
+exception for Rust: types re-exported from another crate
+(`datalogic_rs::datavalue`, `datalogic_rs::bumpalo`) follow that crate's own
+versions and can change in a minor release, as the datetime types did in
+5.10. See [MIGRATION.md](./MIGRATION.md) for these and for behavior changes
+between minor versions.
 
 | Version         | Status                                                            |
 |-----------------|-------------------------------------------------------------------|

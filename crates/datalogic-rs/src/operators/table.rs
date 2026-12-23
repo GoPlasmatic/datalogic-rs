@@ -1,7 +1,7 @@
 //! The built-in operator table: one row per operator.
 //!
 //! Every built-in operator is described once, in one row of the
-//! [`operators!`] invocation below, and implemented once, in one plain
+//! `operators!` invocation below, and implemented once, in one plain
 //! function the row points at. Everything else is generated from the row:
 //!
 //! | Generated | From |
@@ -9,7 +9,7 @@
 //! | `enum OpCode` | the variant column, gated by the family's `cfg` |
 //! | `OpCode::from_str` | the names column (canonical first, then aliases) |
 //! | `OpCode::as_str` | the first name, or the row's `display` for an internal opcode |
-//! | [`builtin_operator_names`] | the names column, in table order |
+//! | [`builtin_operator_names_in`] | the names column, in table order |
 //! | `OpCode::meta` | the `OpMeta` column |
 //! | `OpCode::iterates_arg0` | the `iter` and `each` shapes |
 //! | `OpCode::arity` | the `eager` signature, or a `raw` / `iter` row's `[arity]` ([`Arity::ANY`] without one) |
@@ -728,7 +728,7 @@ pub(crate) fn builtin_operator_names() -> impl Iterator<Item = &'static str> {
     NAMES.iter().copied()
 }
 
-/// [`builtin_operator_names`] of the families in `families` (a set of
+/// The built-in operator names of the families in `families` (a set of
 /// [`Family::bit`]s).
 pub(crate) fn builtin_operator_names_in(families: u32) -> impl Iterator<Item = &'static str> {
     NAMES.iter().copied().filter(move |name| {

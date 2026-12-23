@@ -143,7 +143,7 @@ cd bindings/wasm
 ## Minimum Rust Version
 
 datalogic-rs requires Rust **1.98** or later (the `rust-version` in its
-`Cargo.toml`). The floor comes from the `datavalue-rs` 0.3 dependency,
+`Cargo.toml`). The floor comes from the `datavalue-rs` 0.4 dependency,
 which declares 1.98; the crate's own code uses edition 2024 and needs
 less. The crate sets `#![forbid(unsafe_code)]`.
 

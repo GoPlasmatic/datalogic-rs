@@ -149,7 +149,7 @@ pub(super) fn resolve_metadata_hint<'a>(
 
 /// Stage 2 — reduce-frame hints. `Current` / `Accumulator` return the slot
 /// directly; `CurrentPath` / `AccumulatorPath` traverse `segments[1..]` on
-/// the slot (segments[0] is `current`/`accumulator`). Returns:
+/// the slot (`segments[0]` is `current`/`accumulator`). Returns:
 /// - `Some(Ok(av))` — slot resolved.
 /// - `Some(Err(...))` or `Some(Ok(default))` — frame existed but path missed.
 /// - `None` — no reduce frame at the current depth; fall through.
@@ -230,11 +230,11 @@ fn resolve_via_context_stack<'a>(
 /// - **Multi-arg** ([`eval_val_multiarg`]) — distinguishes `[[level], …]`
 ///   from path-chain at runtime by looking at the first arg.
 /// - **Single arg** — null/array/scalar dispatch via
-///   [`eval_val_array_path`] and [`eval_val_scalar_path`].
+///   [`lookup_array_path`] and [`lookup_scalar_path`].
 ///
 /// Also handles the dynamic-fallback `var` shape (path + default) — when
-/// `var`'s args[0] is a non-array path that resolves to null and args[1]
-/// exists, args[1] is evaluated as the default. The path-chain
+/// `var`'s `args[0]` is a non-array path that resolves to null and `args[1]`
+/// exists, `args[1]` is evaluated as the default. The path-chain
 /// interpretation (`{"val": ["a", "b"]}` walks `a.b`) is unaffected because
 /// chain-walking runs ahead of the fallback check.
 #[inline]
@@ -366,7 +366,7 @@ fn eval_val_multiarg<'a>(
 /// keeps its path meaning — `[0]` is "index 0", not "level 0".
 ///
 /// `None` when the path misses, so `var` can tell a miss from a present
-/// `null`; [`eval_val_array_path`] reads a miss as `null`.
+/// `null`; `val` reads a miss as `null`.
 fn lookup_array_path<'a>(
     path_av: &'a DataValue<'a>,
     arr_len: usize,
@@ -423,8 +423,7 @@ fn lookup_array_path<'a>(
 /// non-negative integers index a numeric key on current data.
 ///
 /// `None` when the path misses (any other scalar always misses), so `var`
-/// can tell a miss from a present `null`; [`eval_val_scalar_path`] reads a
-/// miss as `null`.
+/// can tell a miss from a present `null`; `val` reads a miss as `null`.
 fn lookup_scalar_path<'a>(
     path_av: &'a DataValue<'a>,
     ctx: &mut ContextStack<'a>,

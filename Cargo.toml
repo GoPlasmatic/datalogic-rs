@@ -26,7 +26,7 @@ exclude = [
 [workspace.package]
 edition = "2024"
 # The MSRV of every root-workspace member. The floor is inherited, not
-# chosen: `datavalue-rs` 0.3 declares `rust-version = "1.98"`, and it is a
+# chosen: `datavalue-rs` 0.4 declares `rust-version = "1.98"`, and it is a
 # non-optional dependency of the core crate, so every build needs 1.98
 # whether or not `tensor` is on. The previous 1.85 floor tracked edition
 # 2024 and the crate's own language use, which is still 1.85; nothing in

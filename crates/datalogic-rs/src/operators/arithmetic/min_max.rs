@@ -1,8 +1,8 @@
 //! `min` and `max` — reductions over an array or variadic args. These are
 //! "pipeline tops" that consume an array (typically produced by an upstream
 //! filter/map). Arena wins:
-//!   1. Input borrow: when args[0] is a root var, no clone of the input array.
-//!   2. Composition: when args[0] is filter/map/all/some/none, the arena
+//!   1. Input borrow: when `args[0]` is a root var, no clone of the input array.
+//!   2. Composition: when `args[0]` is filter/map/all/some/none, the arena
 //!      intermediate slice is consumed directly.
 //!
 //! Each op handles the SINGLE-ARG ARRAY form (e.g. `max(items)` over an array).

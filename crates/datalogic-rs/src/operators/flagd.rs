@@ -5,7 +5,7 @@
 //! - [`evaluate_fractional`] — deterministic, weighted variant selection
 //!   driven by murmurhash3_x86_32 of a bucketing key. Matches
 //!   <https://flagd.dev/reference/custom-operations/fractional-operation/>.
-//! - [`evaluate_sem_ver`] — semantic version comparison with the
+//! - [`sem_ver`] — semantic version comparison with the
 //!   flagd-spec normalizations (strip `v`/`V` prefix, pad partial
 //!   versions, coerce numeric input to string, ignore build metadata).
 //!   Matches

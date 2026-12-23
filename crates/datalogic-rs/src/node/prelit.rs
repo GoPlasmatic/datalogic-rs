@@ -11,7 +11,7 @@
 //! do that but costs `Sync` (`Bump` is `!Sync` by type, even when never
 //! mutated after build), and `Logic` is shared across threads via
 //! `Arc<Logic>`. Instead each composite literal owns its storage through a
-//! pair of [`self_cell`] cells:
+//! pair of [`mod@self_cell`] cells:
 //!
 //! 1. [`SpineCell`]: owner [`LitOwner`] (a clone of the owned literal plus
 //!    pre-built child cells for nested composites) → dependent

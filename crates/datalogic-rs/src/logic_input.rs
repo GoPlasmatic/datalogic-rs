@@ -1,5 +1,5 @@
 //! Input adapter for [`crate::Engine::compile`] and the module-level
-//! [`crate::compile`].
+//! [`crate::compile()`].
 //!
 //! [`IntoLogic`] mirrors [`crate::EvalInput`] but on the *rule* side: it
 //! lets a single `compile` entry point accept any of the rule shapes a

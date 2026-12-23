@@ -13,7 +13,7 @@
 //!
 //! Submodules split the file by concern:
 //! - [`frame`] — `ContextFrame`, the per-iteration payload.
-//! - [`reference`] — `ContextRef`, the shared "frame or root" reference.
+//! - [`mod@reference`] — `ContextRef`, the shared "frame or root" reference.
 //!
 //! `ContextStack` itself stays here alongside `IterGuard`, since the guard
 //! mutates the stack's private frame storage directly.
@@ -290,10 +290,10 @@ impl<'a> ContextStack<'a> {
         }
     }
 
-    /// Cross-feature wrapper around [`has_tracer`]. Always callable; folds to
+    /// Cross-feature wrapper around `has_tracer`. Always callable; folds to
     /// `false` when the `trace` feature is off so callers don't need their own
     /// `cfg` shims. Used by iterator-op fast paths to skip optimizations that
-    /// would bypass [`run_iter_body`]'s trace markers.
+    /// would bypass `Engine::run_iter_body`'s trace markers.
     #[inline]
     pub(crate) fn is_tracing(&self) -> bool {
         #[cfg(feature = "trace")]
@@ -315,7 +315,7 @@ impl<'a> ContextStack<'a> {
     }
 
     /// Record the result of a node into the attached tracer. No-op if no
-    /// tracer is attached. Callers gate on [`has_tracer`] first to skip the
+    /// tracer is attached. Callers gate on `has_tracer` first to skip the
     /// `Value::clone()` when not tracing.
     #[cfg(all(feature = "trace", feature = "serde_json"))]
     pub(crate) fn record_node_result(

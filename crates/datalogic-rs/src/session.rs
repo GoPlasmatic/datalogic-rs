@@ -7,7 +7,7 @@
 //! Inputs go through [`crate::EvalInput`] so callers pass whatever they have
 //! on hand (`&str`, `&OwnedDataValue`, `&serde_json::Value`, …); outputs are
 //! either owned ([`OwnedDataValue`] / `String` / `serde_json::Value`) or
-//! borrowed from the arena ([`Self::eval_borrowed`]) — borrowed results are
+//! borrowed from the arena ([`Session::eval_borrowed`]) — borrowed results are
 //! invalidated by the next `&mut self` call (Rust's borrow checker enforces).
 //!
 //! For a one-shot evaluation that owns and drops its arena per call, use

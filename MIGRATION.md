@@ -33,8 +33,8 @@ Code written against 5.8 compiles against 5.9.0 unchanged.
 
 - **Rust MSRV is now 1.98+** (inherited from `datavalue-rs` 0.3). Update your toolchain with `rustup update stable`.
 - **Metered evaluation reports (additive)**:
-  - Rust (`budget` feature): `Engine::evaluate_metered_report` and `Session::eval_metered_report` return `MeteredReport<T>` (`value`, `used`, `limit`), and `Error::ops_used()` reports the operations consumed before a runtime error.
-  - Every language binding (`Node.js`, `WASM`, `Python`, `Go`, `JVM`, `.NET`, `PHP`) now exposes `evaluateMetered` / `evaluate_metered` on `Session`, returning the result alongside `{ used, limit }` (and attaching `opsUsed` / `ops_used` to `BudgetExceeded` errors). See the [Operation Budget guide](./docs/src/advanced/operation-budget.md).
+  - Rust (`budget` feature): `Engine::evaluate_metered_report` and `Session::eval_metered_report` return `Metered<Result<..>>` (`value`, `ops`), so `ops` is known even when the evaluation fails. `Metered::transpose` turns it into `Result<Metered<..>>`.
+  - The metered calls of the language bindings are unchanged. They return the result with `ops`, and a `BudgetExceeded` error carries `budget` and `spent`. See the [Operation Budget guide](./docs/src/advanced/operation-budget.md) for each binding's method.
 
 ## 5.0.0 → 5.0.1: C ABI v2 (bindings-internal)
 

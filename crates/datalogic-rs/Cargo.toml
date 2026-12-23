@@ -3,13 +3,8 @@ name = "datalogic-rs"
 version = "5.10.0"
 edition.workspace = true
 # 1.98, set on the workspace: see the comment on `rust-version` in the root
-# Cargo.toml for why. Requires `datavalue-rs >= 0.3.1`: 0.2.2 and earlier
-# printed whole floats outside i64's exact range through a saturating cast
-# (`float_to_str`'s fast path mirrors the fixed Display and would break
-# byte-parity against them), the `Tensor` variant the `tensor` feature
-# matches on arrived in 0.3, and `OwnedDataValue::view_in`, which lets an
-# owned context be evaluated without copying its strings and tensor bytes,
-# arrived in 0.3.1.
+# Cargo.toml for why. Requires `datavalue-rs` 0.4: its datetime values stand
+# alone instead of wrapping chrono types.
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true

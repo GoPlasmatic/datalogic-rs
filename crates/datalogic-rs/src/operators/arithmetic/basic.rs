@@ -520,7 +520,7 @@ fn nan_operand<'a>(
 /// numeric-string elements stay on the int track), `coerce_to_number_cfg`
 /// for the float fallback. Identical to `subtract_variadic`'s strategy
 /// except the accumulator starts at `op.right_identity()` rather than
-/// arg[0].
+/// `arg[0]`.
 #[inline]
 fn one_arg_array_fold<'a>(
     items: &[DataValue<'a>],

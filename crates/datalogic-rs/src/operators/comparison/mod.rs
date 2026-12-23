@@ -204,7 +204,7 @@ fn iso_byte_compare_eligible(l: &str, r: &str) -> bool {
 /// a number nested in an array gets.
 ///
 /// Charges, before comparing, the work a comparison of two containers
-/// does (see [`structural_cost`]) and, with `datetime`, one per pair of an
+/// does (see [`container_eq`]) and, with `datetime`, one per pair of an
 /// object operand scanned for a datetime or duration sentinel. Scalars
 /// compare in constant time and charge nothing.
 #[inline]

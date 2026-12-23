@@ -23,16 +23,16 @@ use super::input::{IterSrc, plain_var_segments};
 /// the depth, the only binding with that property is the root:
 ///
 /// - A literal takes the dispatcher's literal fast path.
-/// - [`ScopeBinding::Root`] reads the rule input straight from
+/// - [`Root`](crate::node::ScopeBinding::Root) reads the rule input straight from
 ///   `ctx.root_input()`; a level whose climb clamps to the root at `D` still
 ///   clamps at `D - 1`, so the debug oracle agrees with the hoisted
 ///   evaluation.
-/// - [`ScopeBinding::Current`] *is* the per-item frame. Not invariant.
-/// - [`ScopeBinding::Ancestor`] names a frame relative to one that is not
+/// - [`Current`](crate::node::ScopeBinding::Current) *is* the per-item frame. Not invariant.
+/// - [`Ancestor`](crate::node::ScopeBinding::Ancestor) names a frame relative to one that is not
 ///   pushed on this path, so at `D - 1` the same level lands one frame
 ///   further out. Left to the general path rather than resolved with a second
 ///   copy of the level arithmetic.
-/// - [`ScopeBinding::Unresolved`] means the scope pass never reached this
+/// - [`Unresolved`](crate::node::ScopeBinding::Unresolved) means the scope pass never reached this
 ///   node, so nothing is proven. Treated as not invariant.
 ///
 /// A bare `scope_level > 0` test is **not** a substitute for the binding:
@@ -681,7 +681,7 @@ fn str_in(s: &str, items: &[Box<str>]) -> Option<bool> {
 }
 
 /// Strict equality between a [`DataValue`] (arena) and an
-/// [`OwnedDataValue`] literal — used by `FastPredicate::StrictEq` to
+/// [`datavalue::OwnedDataValue`] literal — used by `FastPredicate::StrictEq` to
 /// compare an arena-resident item against a compile-time literal without
 /// allocating.
 ///

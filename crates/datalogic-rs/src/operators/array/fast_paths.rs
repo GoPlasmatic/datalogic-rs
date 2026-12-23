@@ -10,8 +10,8 @@
 //! |---|---|---|---|---|
 //! | `FastPredicate` | `filter`, `all`, `some`, `none` | a comparison of an element field (or the element) with a literal; `and` / `or` / `!` / `!!` trees of those; a bare field; `in` against a string list | compile time (`predicate_hint`) | loose `==` meets a non-string |
 //! | strict-eq field | `filter` | `===` / `!==` of an element field and a loop-invariant value | per call ([`super::filter::strict_eq_field_shape`]) | never |
-//! | map pluck | `map` | a body that is an element field | per call ([`FusedMapBody::detect`]) | never |
-//! | map arithmetic | `map` | `+` / `-` / `*` of a field and a literal, or of two fields | per call ([`FusedMapBody::detect`]) | an operand is not a number |
+//! | map pluck | `map` | a body that is an element field | per call ([`super::fused::FusedMapBody::detect`]) | never |
+//! | map arithmetic | `map` | `+` / `-` / `*` of a field and a literal, or of two fields | per call ([`super::fused::FusedMapBody::detect`]) | an operand is not a number |
 //! | reduce fold | `reduce` | `+` / `-` / `*` of `current` (or `current.path`) and `accumulator` | per call ([`super::reduce::detect_fold_shape`]) | an operand is not a number |
 //! | reduce over map | `reduce` | a `reduce` fold over a `map` with a pluck or arithmetic body | per call (`try_fused_reduce_map`) | an operand is not a number |
 //! | sort by field | `sort` | a key that is an element field | per call ([`super::sort::sort_key_field`]) | never |

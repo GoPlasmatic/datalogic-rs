@@ -9,7 +9,7 @@
 //! [`crate::EvalInput`].
 //!
 //! Internally this is the same self-referential shape as the compiler's
-//! pre-built literals (`node/prelit.rs`): a [`self_cell`] owning a
+//! pre-built literals (`node/prelit.rs`): a [`mod@self_cell`] owning a
 //! [`Bump`] arena and the [`DataValue`] tree parsed into it. The input
 //! text is copied into the arena before parsing, so the tree borrows
 //! only from memory the cell owns and the handle is fully

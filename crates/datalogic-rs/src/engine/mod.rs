@@ -300,6 +300,24 @@ impl CustomOperators {
     }
 }
 
+/// The error path of `dispatch_node`: push `node` onto the breadcrumb and,
+/// when no deeper node has named the error, name it after `node`'s
+/// operator. The first node to see an error on its way up is the innermost
+/// one that failed, so [`crate::Error::operator`] names the operator that
+/// actually failed (a custom operator included), and the plain and traced
+/// paths agree on it. Outlined and cold for the same I-cache reason as
+/// [`literal_fallback`].
+#[cold]
+#[inline(never)]
+fn record_failure(
+    err: &mut crate::Error,
+    node: &CompiledNode,
+    ctx: &mut crate::arena::ContextStack<'_>,
+) {
+    ctx.push_error_step(node.id());
+    err.name_operator_from(node);
+}
+
 /// Convert an `OwnedDataValue` literal to an arena-resident `DataValue`
 /// reference. Reached from the `dispatch_node` literal path for any
 /// `CompiledNode::Value` whose `lit` was not precomputed — in practice
@@ -319,24 +337,6 @@ impl CustomOperators {
 /// keeping this fallback outlined keeps those sites small (I-cache), and
 /// the cold hint steers the branch layout toward the pre-built `lit` path
 /// that every compiled literal takes.
-/// The error path of `dispatch_node`: push `node` onto the breadcrumb and,
-/// when no deeper node has named the error, name it after `node`'s
-/// operator. The first node to see an error on its way up is the innermost
-/// one that failed, so [`crate::Error::operator`] names the operator that
-/// actually failed (a custom operator included), and the plain and traced
-/// paths agree on it. Outlined and cold for the same I-cache reason as
-/// [`literal_fallback`].
-#[cold]
-#[inline(never)]
-fn record_failure(
-    err: &mut crate::Error,
-    node: &CompiledNode,
-    ctx: &mut crate::arena::ContextStack<'_>,
-) {
-    ctx.push_error_step(node.id());
-    err.name_operator_from(node);
-}
-
 #[cold]
 #[inline(never)]
 fn literal_fallback<'a>(
@@ -1416,7 +1416,7 @@ impl Engine {
     /// `CompiledNode` shape — exhaustive match, no value-mode fallback.
     ///
     /// On error, accumulates the failing node's id onto the context stack's
-    /// breadcrumb so [`Error`] consumers can surface the failing
+    /// breadcrumb so [`crate::Error`] consumers can surface the failing
     /// path. When a tracer is attached to `ctx`, records a step per
     /// non-literal node (entry context + result/error).
     #[inline(always)]

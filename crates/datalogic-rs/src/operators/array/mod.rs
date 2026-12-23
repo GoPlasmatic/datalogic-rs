@@ -8,8 +8,8 @@
 //! - [`merge`] — `merge` (variadic array concatenation, flattening one level).
 //! - [`quantifiers`] — `all`, `some`, `none` (predicate scan with short-circuit).
 //! - [`reduce`] — `reduce` (fold over an array with `accumulator` / `current` slots).
-//! - [`length`] — `length` of strings/arrays (gated on `feature = "ext-string"`).
-//! - [`slice`] — Python-style `slice` (gated on `feature = "ext-array"`).
+//! - [`mod@length`] — `length` of strings/arrays (gated on `feature = "ext-string"`).
+//! - [`mod@slice`] — Python-style `slice` (gated on `feature = "ext-array"`).
 //! - [`sort`] — `sort` (key-based ordering, gated on `feature = "ext-array"`).
 //! - [`group_by`] — `group_by` (collapse on a computed key into `{key, items}`
 //!   rows, gated on `feature = "ext-array"`).

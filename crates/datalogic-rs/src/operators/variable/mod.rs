@@ -9,7 +9,7 @@
 //!
 //! - [`val`] — `evaluate_val` and the compiled fast path
 //!   (`evaluate_val_compiled`), plus the four-stage resolution helpers.
-//! - [`exists`] — `exists` and `evaluate_exists_compiled`
+//! - [`mod@exists`] — `exists` and `evaluate_exists_compiled`
 //!   (gated on the `ext-control` feature).
 //!
 //! Helpers shared by both flows live at module level here.

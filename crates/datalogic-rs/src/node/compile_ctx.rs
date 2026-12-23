@@ -77,7 +77,7 @@ impl CompileCtx {
     /// Used by the internal trace compile path (so traced rules retain
     /// every operator as a step source) and by `Engine::compile` when
     /// the engine was built with
-    /// [`crate::EngineBuilder::with_constant_folding(false)`].
+    /// `EngineBuilder::with_constant_folding(false)`.
     pub(crate) fn no_fold() -> Self {
         Self {
             next_id: ID_ONE,

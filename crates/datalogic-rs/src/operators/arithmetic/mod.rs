@@ -4,7 +4,7 @@
 //! - [`basic`] — `+`, `-`, `*` with overflow promotion to `f64`.
 //! - [`div_mod`] — `/` and `%` with config-aware divbyzero handling.
 //! - [`min_max`] — `min` and `max` (array reduction + variadic).
-//! - [`unary_math`] — `abs` / `ceil` / `floor` (gated on `ext-math`).
+//! - [`mod@unary_math`] — `abs` / `ceil` / `floor` (gated on `ext-math`).
 //! - [`helpers`] — shared NaN handling, coercion-pair, integer/float fold.
 //!
 //! Datetime/duration arithmetic moved to `crate::operators::datetime::arith`

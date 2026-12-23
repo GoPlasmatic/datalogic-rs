@@ -49,6 +49,16 @@ under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.
 
 ### Fixed
 
+- **A rule reused on other engines follows each engine's settings (#104).**
+  A rule whose constants were folded at compile time is compiled again for
+  an engine with other settings. That stopped after four distinct settings,
+  and a custom truthiness closure could be mistaken for an earlier, dropped
+  one. In both cases the rule returned a value folded under another
+  engine's settings. The rule now keeps one compile per distinct setting,
+  each custom closure counting as one, for as long as the rule lives.
+- **Compile time no longer grows quadratically with the arms of an `if`.**
+  A rule repeating one iterator expression in thousands of `if` arms took
+  seconds to compile at a few megabytes.
 - **Windows: `operators_json_test` handles CRLF line endings (#103).** Two
   tests compared `operators.json` and `overview.md` byte for byte, which
   failed on checkouts with `core.autocrlf=true`.
@@ -68,12 +78,11 @@ under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.
 
 - **Failure-inclusive metering (`Engine::evaluate_metered_report` and
   `Session::eval_metered_report`, #87).** Both return
-  `Metered<Result<..>>` instead of `Result<Metered<..>>`, so `ops_used`
-  and `bytes_used` are reported whether evaluation succeeds or stops with
-  an error (`OpBudgetExceeded`, `EvalMemoryExceeded`, `MaxDepthExceeded`,
-  `Thrown`, and operator errors). Hosts enforcing a shared operation or
-  arena byte budget across multiple rules in one request can deduct the
-  work a failing rule consumed before stopping. `Metered::transpose`
+  `Metered<Result<..>>` instead of `Result<Metered<..>>`, so `ops`
+  is reported whether evaluation succeeds or stops with an error
+  (`BudgetExceeded`, `Thrown`, and operator errors). Hosts enforcing a
+  shared operation budget across multiple rules in one request can deduct
+  the work a failing rule consumed before stopping. `Metered::transpose`
   converts `Metered<Result<T>>` into `Result<Metered<T>>`, and
   `evaluate_metered` / `eval_metered` remain unchanged.
 

@@ -33,9 +33,9 @@ pub(crate) enum ReduceHint {
     Current,
     /// Path is exactly "accumulator" — return reduce_accumulator directly
     Accumulator,
-    /// Path starts with "current." — segments[0] is "current", use segments[1..] from reduce_current
+    /// Path starts with "current." — `segments[0]` is "current", use `segments[1..]` from reduce_current
     CurrentPath,
-    /// Path starts with "accumulator." — segments[0] is "accumulator", use segments[1..] from reduce_accumulator
+    /// Path starts with "accumulator." — `segments[0]` is "accumulator", use `segments[1..]` from reduce_accumulator
     AccumulatorPath,
 }
 
@@ -167,7 +167,7 @@ impl ScopeBinding {
         ))
     }
 
-    /// The binding a resolved [`FrameTarget`] stands for. The only place the
+    /// The binding a resolved [`crate::arena::FrameTarget`] stands for. The only place the
     /// two enums are mapped onto each other.
     #[inline]
     pub(crate) fn from_target(target: crate::arena::FrameTarget) -> Self {

@@ -86,7 +86,7 @@ jobs:
 
       - name: Run tests (no default features)
         # The default (feature-free) build ships only the JSONLogic baseline
-        # and no external deps. Its behavioral tests need `serde_json`, so
+        # and only the required deps. Its behavioral tests need `serde_json`, so
         # this mainly guards that the minimal build keeps compiling and its
         # doctests pass; the `--all-features` run above never exercises it.
         run: cargo test -p datalogic-rs --no-default-features --locked
@@ -125,7 +125,8 @@ jobs:
 
   # Semver gate on the published crate's public API. Compares the tree
   # against the newest release on crates.io and fails on any breaking
-  # change: 5.x promises none, so `--release-type minor` (additions are
+  # change: 5.x promises none (this job does not see breaks in types re-exported
+  # from `datavalue`, #106), so `--release-type minor` (additions are
   # fine without a version bump on a PR). The release validate job runs it
   # again without the flag, so a patch release cannot carry an addition.
   semver:
@@ -296,7 +297,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Floor tracks `datavalue-rs` 0.3, which declares 1.98; the
+      # Floor tracks `datavalue-rs` 0.4, which declares 1.98; the
       # library's own language use is still well below that.
       # scripts/check-stats.sh fails if this drifts from `rust-version`.
       - name: Setup Rust 1.98 (matches `rust-version` in Cargo.toml)
