@@ -8,7 +8,10 @@
 //! over the value-returning core.
 
 use super::DataValue;
-use super::lookup::object_lookup_field;
+use super::lookup::{
+    ORDERED_PROBE_MIN_PAIRS, linear_object_lookup_field, object_lookup_field,
+    sorted_object_lookup_field,
+};
 use crate::node::PathSegment;
 
 /// Take one traversal step by `PathSegment`. Tight loop body — must always
@@ -64,6 +67,52 @@ pub(crate) fn traverse_segments<'a>(
             Some(cur)
         }
     }
+}
+
+/// [`traverse_segments`] for the evaluation root. On a wide root object the
+/// first segment is looked up with the ordered probe; a probe miss asks
+/// `miss_proves_absence` (`ContextStack::root_miss_proves_absence`: whether
+/// the root's keys are sorted, checked at most once per evaluation) whether
+/// to skip the scan. If so, misses cost O(log n) like hits. Otherwise the
+/// linear scan runs as in [`traverse_segments`]. Hits never pay for the
+/// check. Later segments are ordinary.
+///
+/// `inline(always)` with the wide branch out of line: this sits on the
+/// root-scope `var` fast path, where narrow roots (the common case) must
+/// cost one width compare and no call.
+#[inline(always)]
+pub(crate) fn traverse_root_segments<'a>(
+    root: &'a DataValue<'a>,
+    segments: &[PathSegment],
+    miss_proves_absence: impl FnOnce() -> bool,
+) -> Option<&'a DataValue<'a>> {
+    if let &DataValue::Object(pairs) = root
+        && pairs.len() >= ORDERED_PROBE_MIN_PAIRS
+        && !segments.is_empty()
+    {
+        return traverse_wide_root(pairs, segments, miss_proves_absence);
+    }
+    traverse_segments(root, segments)
+}
+
+/// The wide-root branch of [`traverse_root_segments`]; `segments` is
+/// non-empty.
+#[cold]
+#[inline(never)]
+fn traverse_wide_root<'a>(
+    pairs: &'a [(&'a str, DataValue<'a>)],
+    segments: &[PathSegment],
+    miss_proves_absence: impl FnOnce() -> bool,
+) -> Option<&'a DataValue<'a>> {
+    let (first, rest) = segments.split_first()?;
+    let (PathSegment::Field(key) | PathSegment::FieldOrIndex(key, _)) = first;
+    let key: &str = key.as_ref();
+    let cur = match sorted_object_lookup_field(pairs, key) {
+        Some(hit) => hit,
+        None if miss_proves_absence() => return None,
+        None => linear_object_lookup_field(pairs, key)?,
+    };
+    traverse_segments(cur, rest)
 }
 
 /// Allocation-free segments-exists check. Companion of [`traverse_segments`]

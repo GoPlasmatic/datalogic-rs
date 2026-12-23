@@ -17,11 +17,14 @@ pub(crate) use coercion::{coerce_to_number_cfg, parse_finite, try_coerce_to_inte
 pub(crate) use conversion::data_to_value;
 #[cfg(feature = "serde_json")]
 pub(crate) use conversion::value_to_data;
-pub(crate) use lookup::{ORDERED_PROBE_MIN_PAIRS, object_lookup_field, object_lookup_field_hinted};
+pub(crate) use lookup::{
+    ORDERED_PROBE_MIN_PAIRS, is_wide_sorted_object, object_lookup_field, object_lookup_field_hinted,
+};
 pub(crate) use strings::{data_to_str, truthy_arena};
 pub(crate) use traversal::apply_path_element;
 pub(crate) use traversal::{
-    access_path_str_ref, path_exists_segments, path_exists_str, traverse_segments,
+    access_path_str_ref, path_exists_segments, path_exists_str, traverse_root_segments,
+    traverse_segments,
 };
 
 pub use datavalue::DataValue;

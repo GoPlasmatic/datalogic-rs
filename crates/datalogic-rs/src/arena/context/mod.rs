@@ -42,6 +42,13 @@ use smallvec::SmallVec;
 /// frame stack would pay per lookup.
 pub(crate) struct ContextStack<'a> {
     root: &'a DataValue<'a>,
+    /// Whether `root` is an object wide enough for the ordered probe whose
+    /// keys are byte-sorted: computed on the [`ROOT_MISSES_BEFORE_CHECK`]th
+    /// probe miss on the root ([`Self::root_miss_proves_absence`]); from
+    /// then on a probe miss proves absence.
+    root_sorted: Option<bool>,
+    /// Probe misses on the root so far, while `root_sorted` is unknown.
+    root_misses: u32,
     top: Option<ContextFrame<'a>>,
     /// Ancestor frames, oldest first — everything below `top`.
     ///
@@ -210,11 +217,17 @@ pub(crate) const fn frame_target(frame_count: usize, level: usize) -> FrameTarge
 /// [`ContextStack::charge_bytes`].
 pub(crate) const STRING_UNIT: usize = 64;
 
+/// The probe miss on the root at which [`ContextStack::root_miss_proves_absence`]
+/// checks whether the root is sorted (see there).
+pub(crate) const ROOT_MISSES_BEFORE_CHECK: u32 = 8;
+
 impl<'a> ContextStack<'a> {
     #[inline]
     pub(crate) fn new(root: &'a DataValue<'a>, track_ancestors: bool) -> Self {
         Self {
             root,
+            root_sorted: None,
+            root_misses: 0,
             top: None,
             parents: Vec::new(),
             track_ancestors,
@@ -335,6 +348,32 @@ impl<'a> ContextStack<'a> {
     #[inline]
     pub(crate) fn trace_pop_iteration(&mut self) {
         self.with_tracer(|c| c.pop_iteration());
+    }
+
+    /// Called on a probe miss on the root: whether the miss proves the key
+    /// absent, so the caller can skip the linear scan. That is the case when
+    /// the root is a wide object (at least
+    /// [`ORDERED_PROBE_MIN_PAIRS`](crate::arena::value::ORDERED_PROBE_MIN_PAIRS)
+    /// pairs) with byte-sorted keys.
+    ///
+    /// The check is O(n) and compares whole keys, several times what one
+    /// scan costs (a scan rejects most pairs on length and first byte). So
+    /// the first [`ROOT_MISSES_BEFORE_CHECK`] - 1 misses are scanned as
+    /// before, and the check runs once, at that miss: a rule with a few
+    /// misses pays at most about twice what it did, and one with many
+    /// misses gets O(log n) for the rest.
+    #[inline]
+    pub(crate) fn root_miss_proves_absence(&mut self) -> bool {
+        if let Some(sorted) = self.root_sorted {
+            return sorted;
+        }
+        self.root_misses += 1;
+        if self.root_misses < ROOT_MISSES_BEFORE_CHECK {
+            return false;
+        }
+        let sorted = crate::arena::value::is_wide_sorted_object(self.root);
+        self.root_sorted = Some(sorted);
+        sorted
     }
 
     /// Get the root input data (borrowed for the call's duration).
@@ -1063,6 +1102,53 @@ mod tests {
         ctx.clear_thrown_slot();
         assert!(ctx.take_thrown_slot().is_none(), "clear drops");
     }
+
+    /// The sorted-root fast path has to turn on: answers are the same when it
+    /// never does, so only this test notices. Drives the lookup the way the
+    /// root-scope `var` path does, and checks the state after each miss.
+    #[test]
+    fn root_sortedness_is_checked_on_the_eighth_miss() {
+        use crate::arena::value::{ORDERED_PROBE_MIN_PAIRS, traverse_root_segments};
+        use crate::node::PathSegment;
+
+        let arena = Bump::new();
+        let sorted: Vec<(&str, DataValue<'_>)> = (0..ORDERED_PROBE_MIN_PAIRS)
+            .map(|i| {
+                let key: &str = arena.alloc_str(&format!("k{i:03}"));
+                (key, DataValue::Bool(true))
+            })
+            .collect();
+        let mut unsorted = sorted.clone();
+        unsorted.reverse();
+        let absent = [PathSegment::Field("absent".into())];
+        let present = [PathSegment::Field(
+            sorted[ORDERED_PROBE_MIN_PAIRS / 2].0.into(),
+        )];
+
+        for (pairs, is_sorted) in [(sorted, true), (unsorted, false)] {
+            let root = DataValue::Object(arena.alloc_slice_clone(&pairs));
+            let mut ctx = ContextStack::new(&root, false);
+
+            for _ in 1..ROOT_MISSES_BEFORE_CHECK {
+                let miss =
+                    traverse_root_segments(&root, &absent, || ctx.root_miss_proves_absence());
+                assert!(miss.is_none());
+                assert_eq!(ctx.root_sorted, None, "checked too early");
+            }
+            if is_sorted {
+                let hit =
+                    traverse_root_segments(&root, &present, || ctx.root_miss_proves_absence());
+                assert!(hit.is_some());
+                assert_eq!(ctx.root_sorted, None, "a hit is not a miss");
+            }
+
+            let miss = traverse_root_segments(&root, &absent, || ctx.root_miss_proves_absence());
+            assert!(miss.is_none());
+            assert_eq!(ctx.root_sorted, Some(is_sorted));
+            assert_eq!(ctx.root_miss_proves_absence(), is_sorted);
+        }
+    }
+
     /// `ContextStack` is built fresh on every `Engine::evaluate`, so its size
     /// is per-evaluation stack traffic, not a one-off. It was 400 bytes when
     /// `parents` carried a four-slot inline buffer — storage the overwhelming

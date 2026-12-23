@@ -262,11 +262,82 @@ pub(crate) fn object_lookup_field_hinted<'a>(
     Some(&pairs[idx].1)
 }
 
+/// Whether `value` is an object of at least [`ORDERED_PROBE_MIN_PAIRS`]
+/// pairs whose keys are in byte order (duplicates adjacent): the objects on
+/// which [`sorted_object_lookup_field`] is exact.
+#[cold]
+#[inline(never)]
+pub(crate) fn is_wide_sorted_object(value: &DataValue<'_>) -> bool {
+    match value {
+        // `<=` on byte slices (one `memcmp` per pair): context keys often
+        // share a long prefix, where the call beats a byte loop.
+        DataValue::Object(pairs) if pairs.len() >= ORDERED_PROBE_MIN_PAIRS => pairs
+            .windows(2)
+            .all(|w| w[0].0.as_bytes() <= w[1].0.as_bytes()),
+        _ => false,
+    }
+}
+
+/// The ordered probe alone: `Some` only for a byte-verified hit (the first
+/// of a run of repeated keys on sorted pairs, as the linear scan finds).
+/// On an object known to be sorted (see [`is_wide_sorted_object`]) a `None`
+/// means the key is absent; on any other object it proves nothing.
+#[inline]
+pub(crate) fn sorted_object_lookup_field<'a>(
+    pairs: &'a [(&'a str, DataValue<'a>)],
+    target: &str,
+) -> Option<&'a DataValue<'a>> {
+    ordered_probe(pairs, target).map(|idx| &pairs[idx].1)
+}
+
+/// The linear scan alone (no probe): for a caller that already probed.
+#[cold]
+#[inline(never)]
+pub(crate) fn linear_object_lookup_field<'a>(
+    pairs: &'a [(&'a str, DataValue<'a>)],
+    target: &str,
+) -> Option<&'a DataValue<'a>> {
+    linear_lookup(pairs, target)
+}
+
 #[cfg(test)]
 mod tests {
     use bumpalo::Bump;
 
     use super::*;
+
+    #[test]
+    fn wide_sorted_object_detection() {
+        let arena = Bump::new();
+        let pairs = sorted_pairs(&arena, ORDERED_PROBE_MIN_PAIRS);
+        assert!(is_wide_sorted_object(&DataValue::Object(&pairs)));
+        // Too narrow for the probe: not reported, whatever its order.
+        let narrow = &pairs[..ORDERED_PROBE_MIN_PAIRS - 1];
+        assert!(!is_wide_sorted_object(&DataValue::Object(narrow)));
+        let mut swapped = pairs.clone();
+        swapped.swap(3, 4);
+        assert!(!is_wide_sorted_object(&DataValue::Object(&swapped)));
+        // Adjacent repeated keys are still sorted.
+        let mut repeated = pairs.clone();
+        repeated[5].0 = repeated[4].0;
+        assert!(is_wide_sorted_object(&DataValue::Object(&repeated)));
+        assert!(!is_wide_sorted_object(&DataValue::Null));
+    }
+
+    #[test]
+    fn sorted_lookup_matches_linear_lookup() {
+        let arena = Bump::new();
+        let pairs = sorted_pairs(&arena, 100);
+        for target in [
+            "k000", "k050", "k099", "k100", "k", "a", "z", "k05", "k0500", "",
+        ] {
+            assert_eq!(
+                sorted_object_lookup_field(&pairs, target),
+                linear_lookup(&pairs, target),
+                "{target}"
+            );
+        }
+    }
 
     /// Build `n` `("kNNN", String("vNNN"))` pairs in ascending key order.
     fn sorted_pairs<'a>(arena: &'a Bump, n: usize) -> Vec<(&'a str, DataValue<'a>)> {

@@ -70,7 +70,11 @@ pub(crate) fn evaluate_val_compiled<'a>(
         let resolved = if segments.is_empty() {
             Some(root_av)
         } else {
-            crate::arena::value::traverse_segments(root_av, segments)
+            // On a wide root with sorted keys a probe miss proves absence,
+            // so misses cost O(log n) too instead of a full scan.
+            crate::arena::value::traverse_root_segments(root_av, segments, || {
+                ctx.root_miss_proves_absence()
+            })
         };
         return match resolved {
             Some(av) => Ok(av),

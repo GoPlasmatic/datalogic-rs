@@ -60,6 +60,12 @@ path = "src/bin/compare.rs"
 name = "projection"
 path = "src/bin/projection.rs"
 
+# Root-scope `var` hits and misses in wide objects, sorted and unsorted,
+# plus narrow roots.
+[[bin]]
+name = "wide_lookup"
+path = "src/bin/wide_lookup.rs"
+
 # Sampling-profiler feeder (samply / Instruments): hammers one macro suite
 # in a hot loop so the profile shows only that suite's evaluation path.
 [[bin]]

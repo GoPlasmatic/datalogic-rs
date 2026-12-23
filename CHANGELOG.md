@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Per-binding versions track the core crate's version. The repository ships
 under a single coordinated tag (`vX.Y.Z`), driven by `.github/workflows/release.yml`.
 
+## [Unreleased]
+
+### Changed
+
+- **Faster missing-key reads on wide, sorted input (#93).** When the
+  input's root object has 32 or more keys in byte-sorted order, a
+  root-scope `var` whose key is absent now costs O(log n) instead of a
+  full scan. The order is checked at most once per evaluation, on the 8th
+  missed lookup, so rules with few misses don't pay for it. Results are
+  the same for any key order; only the speed depends on it. The bindings
+  parse JSON text in document order, so callers there (JS and Python
+  included) benefit only if they serialize with sorted keys. Rust
+  `serde_json::Value` input is sorted unless something in the build
+  enables serde_json's `preserve_order` feature. Contributed by @aepfli.
+
 ## [5.9.0] - 2026-10-22
 
 ### Added

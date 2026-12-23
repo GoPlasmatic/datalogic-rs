@@ -450,13 +450,15 @@ in [.github/LAUNCH-PLAYBOOK.md](./.github/LAUNCH-PLAYBOOK.md#registry-and-releas
 
 ## `tools/benchmark`: performance harness
 
-Dev-only, never published. Five binaries share `src/lib.rs`: `self`
+Dev-only, never published. Six binaries share `src/lib.rs`: `self`
 (regression baseline), `compare` (cross-library matrix), `boundary_core`
 (the rust-core runner for the per-binding boundary benchmark under
 `tools/benchmark/boundary/`), `profile_macro` (hammers one macro
-suite in a hot loop as a feeder for samply / Instruments), and
+suite in a hot loop as a feeder for samply / Instruments),
 `projection` (evaluation over a large context, with and without read
-projection). Suites are read through the core tests' shared loader
+projection), and `wide_lookup` (root-scope `var` hits and misses in wide
+objects, sorted and unsorted, plus narrow roots). Suites are read
+through the core tests' shared loader
 (`crates/datalogic-rs/tests/common/suite.rs`), so each case compiles on
 the engine its `templating` / `template_key_escape` fields ask for, and
 a suite that fails to parse stops the run:
